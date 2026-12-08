@@ -1,0 +1,19 @@
+{
+  "name": "jam-jar",
+  "owner": { "name": "Jamie" },
+  "metadata": {
+    "description": "Jamie's jar of Claude Code goodies: skills, mods and plugins."
+  },
+  "plugins": [
+    {
+      "name": "jam-commit-messages",
+      "source": "./skills/jam-commit-messages",
+      "description": "A skill that writes clear, conventional git commit messages."
+    },
+    {
+      "name": "jam-welcome",
+      "source": "./mods/jam-welcome",
+      "description": "A tiny mod that greets you from the jam jar when a session starts."
+    }
+  ]
+}

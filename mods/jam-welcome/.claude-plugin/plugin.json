@@ -1,0 +1,9 @@
+{
+  "name": "jam-welcome",
+  "version": "0.1.0",
+  "description": "A tiny mod that greets you from the jam jar when a session starts.",
+  "author": {
+    "name": "Jamie"
+  },
+  "license": "MIT"
+}
