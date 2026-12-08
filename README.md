@@ -26,6 +26,7 @@ In the desktop app: click **+** next to the prompt box → **Plugins** → **Add
 | --- | --- | --- |
 | `jam-commit-messages` | skill | Writes clear, conventional git commit messages. |
 | `jam-welcome` | mod | Greets you with a toast when a session starts. |
+| `jam-session` | mod | Catches long, rambling prompts (great with `/voice`) and arranges them into Task · Why · Constraints · Done when for you to review. Toggle with `/jamsession`. |
 
 ## Layout
 

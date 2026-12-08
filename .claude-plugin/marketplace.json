@@ -1,6 +1,8 @@
 {
   "name": "jam-jar",
-  "owner": { "name": "Jamie" },
+  "owner": {
+    "name": "Jamie"
+  },
   "metadata": {
     "description": "Jamie's jar of Claude Code goodies: skills, mods and plugins."
   },
@@ -14,6 +16,11 @@
       "name": "jam-welcome",
       "source": "./mods/jam-welcome",
       "description": "A tiny mod that greets you from the jam jar when a session starts."
+    },
+    {
+      "name": "jam-session",
+      "source": "./mods/jam-session",
+      "description": "Catches long, rambling prompts and arranges them into a clear prompt you review before it's sent."
     }
   ]
 }
