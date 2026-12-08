@@ -26,7 +26,7 @@ const COMMAND = 'jamsession'
 const STORE_KEY = 'settings'
 const ARRANGE = 'Arrange it'
 const SEND = 'Send as is'
-const ALWAYS = 'Always arrange'
+const ALWAYS = '↻ Always arrange'
 
 const settings = atom({ plugin: 'jam-session', key: 'settings' } as const, DEFAULT_SETTINGS)
 const phase = atom({ plugin: 'jam-session', key: 'phase' } as const, 'idle' as JamPhase)
@@ -200,7 +200,7 @@ export const register: Register = on => {
       : await $.ui
           .ask(`♪ That's a ${words}-word riff. Arrange it into a prompt?`, {
             header: 'jam-session',
-            options: [ARRANGE, ALWAYS, SEND],
+            options: [ARRANGE, SEND, ALWAYS],
           })
           .catch(() => SEND)
 

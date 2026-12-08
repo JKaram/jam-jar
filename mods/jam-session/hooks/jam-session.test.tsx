@@ -333,11 +333,11 @@ test('/jamsession auto switches auto on (and the mod with it), then off', async 
 })
 
 test('"Always arrange" on the offer arranges this riff and turns auto on for the next', async ($, on) => {
-  const w = world(on, { pick: 'Always arrange' })
+  const w = world(on, { pick: '↻ Always arrange' })
   await start($)
 
   await enter($, w, RIFF)
-  expect(w.options[0]).toEqual(['Arrange it', 'Always arrange', 'Send as is'])
+  expect(w.options[0]).toEqual(['Arrange it', 'Send as is', '↻ Always arrange'])
   expect(w.box.text).toBe(ARRANGED)
 
   await enter($, w, ARRANGED) // the reviewed prompt goes through

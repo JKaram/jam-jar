@@ -1,6 +1,6 @@
 {
   "name": "jam-session",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Catches long, rambling prompts and arranges them into a clear prompt you review before it's sent.",
   "author": { "name": "Jamie" },
   "license": "MIT",
