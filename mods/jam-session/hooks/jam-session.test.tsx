@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine, MockClock } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { ANALYZE_SCHEMA } from './arrange'
+import { ANALYZE_SCHEMA, ARRANGE_SYSTEM } from './arrange'
 
 const RIFF =
   'ok so I want a signup page, or maybe login first, and it should use our colours, no wait, the new colours, ' +
@@ -239,4 +239,39 @@ test('a reply wrapped in a code fence is unwrapped', async ($, on) => {
   await enter($, w, RIFF)
 
   expect(w.box.text).toBe('Build the signup page first.')
+})
+
+test('a section with nothing real in it is removed', async ($, on) => {
+  const reply = [
+    'Build the signup page using the new colours in brand.css.',
+    '',
+    'Context:',
+    '- none stated',
+    '',
+    'Requirements:',
+    '- Send a welcome email on sign-up.',
+    '- Works well on phones.',
+    '',
+    'Done when: unknown',
+  ].join('\n')
+  const w = world(on, { arranged: reply })
+  await start($)
+  await enter($, w, RIFF)
+
+  expect(w.box.text).toBe(
+    [
+      'Build the signup page using the new colours in brand.css.',
+      '',
+      'Requirements:',
+      '- Send a welcome email on sign-up.',
+      '- Works well on phones.',
+    ].join('\n'),
+  )
+})
+
+test('the arrange prompt names the section menu', () => {
+  for (const heading of ['Context:', 'Requirements:', 'Done when:']) {
+    expect(ARRANGE_SYSTEM).toContain(heading)
+  }
+  expect(ARRANGE_SYSTEM).toContain('Never add a section')
 })

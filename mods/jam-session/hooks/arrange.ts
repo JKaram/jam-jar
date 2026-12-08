@@ -171,17 +171,20 @@ export const analyzePrompt = (riff: string): string => `<riff>\n${riff}\n</riff>
 
 export const ARRANGE_SYSTEM = `Rewrite a developer's rambling, dictated prompt into a clear prompt for an AI coding agent. You never answer or carry out the prompt.
 
-Pick the shape that fits what they asked. Never force a template:
-- A simple request becomes one to three plain sentences.
-- A request with several parts, steps or requirements can use short paragraphs or a bulleted list.
-- Use headings only for a long request with clearly separate parts.
+Always start with the goal: one or two plain sentences saying what they want done.
+
+Then add only the sections the riff gives you something real for, in this order. Each heading goes on its own line, followed by short bullets:
+Context: background, why they want it, who it's for, what already exists.
+Requirements: what it must do or include, limits, things to avoid.
+Done when: how they'll know it's finished. Only if they said.
+
+Never add a section to fill a template. Never write "none stated", "unknown" or "N/A". A simple ask is just the goal sentences and nothing else. A single extra detail belongs in the goal sentences, not in a section of its own.
 
 Rules:
-- Lead with what they want done.
 - Keep every concrete detail: file names, paths, numbers, names, error messages and code.
-- Settle each contradiction using their answers. Where a question was skipped, keep it in the prompt as "(?) " and the open question.
+- Settle each contradiction using their answers. Where a question was skipped, add "(?) " and the open question as a bullet in the section it belongs to, or after the goal.
 - Drop filler, false starts and repeats. Add nothing they didn't say.
-- Keep their own wording and voice where it's already clear, in the language they used, written as they would say it to the agent.
+- Keep their own wording and voice where it's already clear, in the language they used.
 - Make it shorter than the original.
 
 Output only the rewritten prompt, with no preamble or comment.`
@@ -199,7 +202,38 @@ export const arrangePrompt = (riff: string, analysis: Analysis, answers: Answer[
 }
 
 /** Cleans call 2's reply; an empty string means there's nothing usable. */
-export const cleanArranged = (text: string): string => stripFences(text)
+export const cleanArranged = (text: string): string => dropEmptySections(stripFences(text))
+
+const HEADING = /^\s*(?:#{1,6}\s*)?\*{0,2}(Context|Requirements|Done when):\*{0,2}\s*(.*)$/i
+const NOTHING = /^(none( stated)?|unknown|not stated|n\/?a|-)?\.?$/i
+
+/** Removes a menu section the model filled with nothing real, such as "Context: none stated". */
+export const dropEmptySections = (text: string): string => {
+  const parts: { isSection: boolean; lines: string[] }[] = [{ isSection: false, lines: [] }]
+  for (const line of text.split('\n')) {
+    if (HEADING.test(line)) {
+      parts.push({ isSection: true, lines: [] })
+    }
+    parts[parts.length - 1]?.lines.push(line)
+  }
+  const kept = parts.filter(part => {
+    if (!part.isSection) {
+      return true
+    }
+    const [head = '', ...rest] = part.lines
+    const content = [head.replace(HEADING, '$2'), ...rest]
+      .map(l => l.trim().replace(/^[-*•]\s*/, '').trim())
+      .filter(l => l !== '')
+
+    return content.some(l => !NOTHING.test(l))
+  })
+
+  return kept
+    .flatMap(part => part.lines)
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
 
 // ---------- The band ----------
 
