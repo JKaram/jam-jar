@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import type { Engine, MockClock } from 'claude-code/testing'
+import type { Engine, EngineCall, MockClock } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
 import { ANALYZE_SCHEMA, ARRANGE_SYSTEM } from './arrange'
@@ -344,4 +344,48 @@ test('"Always arrange" on the offer arranges this riff and turns auto on for the
   w.asked.length = 0
   await enter($, w, RIFF)
   expect(w.asked.some(q => q.includes('riff'))).toBe(false)
+})
+
+const band = ($: Engine) =>
+  $.ui.mount({
+    plugin: 'jam-session',
+    component: 'AbovePrompt',
+    surface: 'terminal',
+    props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 2, bodyColumns: 100, scroll: { offset: 0, bodyRows: 2 }, view: {} },
+  })
+
+/** The box's own events, which the engine raises at runtime but the test kit's types leave out. */
+const box = ($: Engine) =>
+  $.prompt as unknown as { edit: EngineCall<'prompt.edit'>; change: EngineCall<'prompt.change'> }
+
+const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ')
+
+test('the band counts words live as you type, and keeps the listening text', async ($, on) => {
+  world(on)
+  on('prompt.edit', (_, e) => {
+    const text = e.text.slice(0, e.start) + e.inputText + e.text.slice(e.end)
+
+    return { text, cursor: e.start + e.inputText.length }
+  })
+  on('prompt.change', (_, e) => ({ text: e.text }))
+  await start($)
+  const ui = await band($)
+
+  expect(await ui.find({ type: 'Text', text: /\d+ words?$/ })).toBeUndefined()
+
+  await box($).edit({ origin: { kind: 'composer' }, text: '', cursor: 0, start: 0, end: 0, inputText: 'fix the login bug' })
+  // One line: the count sits inside the listening text, ahead of pause.
+  expect((await ui.find({ type: 'Text', text: /listening for riffs over 60 words · 4 words · $/ }))?.text).toBeDefined()
+  expect((await ui.find({ type: 'Text', text: /listening for riffs over 60 words/ }))?.text).toBeDefined()
+  const count = await ui.find({ type: 'Text', text: /^4 words$/ })
+  expect(count?.text).toBeDefined()
+  expect(count?.props.bold).toBeFalsy()
+
+  await box($).change({ text: words(61), cursor: 0, origin: { kind: 'engine' } })
+  const long = await ui.find({ type: 'Text', text: /^61 words$/ })
+  expect(long?.props.color).toBe('warning')
+
+  await box($).change({ text: '', cursor: 0, origin: { kind: 'clear' } })
+  expect(await ui.find({ type: 'Text', text: /\d+ words?$/ })).toBeUndefined()
+  await ui.unmount()
 })

@@ -35,6 +35,15 @@ const frame = atom({ plugin: 'jam-session', key: 'frame' } as const, 0)
 const summary = atom({ plugin: 'jam-session', key: 'summary' } as const, null as JamSummary | null)
 const original = atom({ plugin: 'jam-session', key: 'original' } as const, null as string | null)
 const bypassNext = atom({ plugin: 'jam-session', key: 'bypassNext' } as const, false)
+const draftWords = atom({ plugin: 'jam-session', key: 'draftWords' } as const, 0)
+
+/** Keeps the live word count in step with the box, redrawing only when it moves. */
+async function countDraft($: EngineInterface, text: string) {
+  const n = countWords(text)
+  if ((await read($, draftWords)) !== n) {
+    await update($, draftWords, () => n)
+  }
+}
 
 const asSettings = (value: unknown): JamSettings => {
   const v = (typeof value === 'object' && value !== null ? value : {}) as Partial<JamSettings>
@@ -293,6 +302,21 @@ export const register: Register = on => {
     }
   })
 
+  // The person typing or pasting.
+  on('prompt.edit', async ($, e, next) => {
+    const r = await next(e)
+    await countDraft($, r.text)
+
+    return r
+  })
+
+  // Everything else that changes the box: history, a clear or submit, undo, a fill, dictation.
+  on('prompt.change', async ($, e, next) => {
+    await countDraft($, e.text)
+
+    return next(e)
+  })
+
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey) {
       return next(e)
@@ -348,10 +372,22 @@ export const register: Register = on => {
       )
     }
 
+    const typed = await read($, draftWords)
+    const isLong = typed > s.words
+
     return (
       <Box>
         <Text dimColor>
-          ♪ jam-session · {s.auto ? 'auto-arranging' : 'listening for'} riffs over {s.words} words{' '}
+          ♪ jam-session · {s.auto ? 'auto-arranging' : 'listening for'} riffs over {s.words} words
+          {typed > 0 ? ' · ' : ''}
+          {typed > 0 ? (
+            <Text key="count" color={isLong ? 'warning' : undefined} bold={isLong} dimColor={!isLong}>
+              {typed} {typed === 1 ? 'word' : 'words'}
+            </Text>
+          ) : (
+            ''
+          )}
+          {typed > 0 ? ' · ' : ' '}
         </Text>
         <Button
           key="pause"

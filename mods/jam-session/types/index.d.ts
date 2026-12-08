@@ -16,6 +16,7 @@ declare module 'claude-code' {
       summary: JamSummary | null
       original: string | null
       bypassNext: boolean
+      draftWords: number
     }
   }
 }
