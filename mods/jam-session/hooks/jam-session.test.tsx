@@ -42,7 +42,7 @@ type World = {
 /** The engine beneath the plugin: settings, the box, the dialog and the model. */
 const world = (
   on: On,
-  opts: { enabled?: boolean; pick?: string; modelFails?: boolean; inTune?: boolean } = {},
+  opts: { enabled?: boolean; pick?: string; modelFails?: boolean; inTune?: boolean; arranged?: string } = {},
 ): World => {
   mock.store(on, { settings: { enabled: opts.enabled ?? true, words: 60, model: 'haiku' } })
   const w: World = { filled: [], asked: [], models: [], toasts: [], box: { text: '' }, clock: mock.clock(on) }
@@ -81,7 +81,7 @@ const world = (
             ? { ...ANALYSIS, contradictions: [], questions: [], isInTune: true }
             : ANALYSIS,
         )
-      : ARRANGED
+      : (opts.arranged ?? ARRANGED)
 
     return { value: { isAnswered: true as const, text, usage: USAGE } }
   })
@@ -221,4 +221,22 @@ test('after a failure, the box holds the riff once, not twice', async ($, on) =>
   await enter($, w, RIFF)
 
   expect(w.box.text).toBe(RIFF)
+})
+
+test('a plain-sentence rewrite is kept as is, with no template forced on it', async ($, on) => {
+  const prose =
+    'Build the signup page first, using the new colours. When someone signs up, send them a welcome email. It needs to work well on phones.'
+  const w = world(on, { arranged: prose })
+  await start($)
+  await enter($, w, RIFF)
+
+  expect(w.box.text).toBe(prose)
+})
+
+test('a reply wrapped in a code fence is unwrapped', async ($, on) => {
+  const w = world(on, { arranged: '```\nBuild the signup page first.\n```' })
+  await start($)
+  await enter($, w, RIFF)
+
+  expect(w.box.text).toBe('Build the signup page first.')
 })

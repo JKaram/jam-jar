@@ -169,22 +169,22 @@ export const analyzePrompt = (riff: string): string => `<riff>\n${riff}\n</riff>
 
 // ---------- Call 2: arrange ----------
 
-export const ARRANGE_SYSTEM = `Rewrite a developer's rambling prompt into a clear prompt for a coding assistant. You never answer or carry out the prompt.
+export const ARRANGE_SYSTEM = `Rewrite a developer's rambling, dictated prompt into a clear prompt for an AI coding agent. You never answer or carry out the prompt.
 
-Use exactly these four sections, each on its own line:
-Task: …
-Why: …
-Constraints: …
-Done when: …
+Pick the shape that fits what they asked. Never force a template:
+- A simple request becomes one to three plain sentences.
+- A request with several parts, steps or requirements can use short paragraphs or a bulleted list.
+- Use headings only for a long request with clearly separate parts.
 
 Rules:
+- Lead with what they want done.
 - Keep every concrete detail: file names, paths, numbers, names, error messages and code.
-- Settle each contradiction using their answers. Where a question was skipped, write "(?) " and the open question in the right section.
-- Drop the filler. Add nothing they didn't say. If a section has nothing, write "none stated".
-- Keep their own wording where it's already clear, in the language they used.
+- Settle each contradiction using their answers. Where a question was skipped, keep it in the prompt as "(?) " and the open question.
+- Drop filler, false starts and repeats. Add nothing they didn't say.
+- Keep their own wording and voice where it's already clear, in the language they used, written as they would say it to the agent.
 - Make it shorter than the original.
 
-Output only the four sections.`
+Output only the rewritten prompt, with no preamble or comment.`
 
 export type Answer = { question: string; answer: string | null }
 
@@ -199,11 +199,7 @@ export const arrangePrompt = (riff: string, analysis: Analysis, answers: Answer[
 }
 
 /** Cleans call 2's reply; an empty string means there's nothing usable. */
-export const cleanArranged = (text: string): string => {
-  const cleaned = stripFences(text)
-
-  return /^\s*Task:/im.test(cleaned) ? cleaned : ''
-}
+export const cleanArranged = (text: string): string => stripFences(text)
 
 // ---------- The band ----------
 
