@@ -374,8 +374,11 @@ test('the band counts words live as you type, and keeps the listening text', asy
   expect(await ui.find({ type: 'Text', text: /\d+ words?$/ })).toBeUndefined()
 
   await box($).edit({ origin: { kind: 'composer' }, text: '', cursor: 0, start: 0, end: 0, inputText: 'fix the login bug' })
-  // One line: the count sits inside the listening text, ahead of pause.
-  expect((await ui.find({ type: 'Text', text: /listening for riffs over 60 words · 4 words · $/ }))?.text).toBeDefined()
+  // One row: label, count, separator and pause sit side by side in the band's Box, none nested.
+  const row = (await ui.drawn()) as { type: string; children?: Array<{ type?: string; children?: unknown[] }> }
+  expect(row.type).toBe('Box')
+  expect((row.children ?? []).map(c => c.type)).toEqual(['Text', 'Text', 'Text', 'Button'])
+  expect((row.children ?? []).every(c => c.type !== 'Text' || (c.children ?? []).every(k => typeof k === 'string'))).toBe(true)
   expect((await ui.find({ type: 'Text', text: /listening for riffs over 60 words/ }))?.text).toBeDefined()
   const count = await ui.find({ type: 'Text', text: /^4 words$/ })
   expect(count?.text).toBeDefined()

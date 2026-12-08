@@ -374,30 +374,38 @@ export const register: Register = on => {
 
     const typed = await read($, draftWords)
     const isLong = typed > s.words
+    const listening = `♪ jam-session · ${s.auto ? 'auto-arranging' : 'listening for'} riffs over ${s.words} words `
+    const pause = (
+      <Button
+        key="pause"
+        label="pause"
+        dimColor
+        onPress={async () => {
+          await saveSettings($, s => ({ ...s, enabled: false }))
+          $.ui.toast('Off. Ramble freely.')
+        }}
+      />
+    )
+
+    // Every piece is a Text straight in the row, as the label and pause are:
+    // a Text nested in a Text, or a fragment, drops onto lines of its own in the terminal.
+    if (typed === 0) {
+      return (
+        <Box flexDirection="row">
+          <Text dimColor>{listening}</Text>
+          {pause}
+        </Box>
+      )
+    }
 
     return (
-      <Box>
-        <Text dimColor>
-          ♪ jam-session · {s.auto ? 'auto-arranging' : 'listening for'} riffs over {s.words} words
-          {typed > 0 ? ' · ' : ''}
-          {typed > 0 ? (
-            <Text key="count" color={isLong ? 'warning' : undefined} bold={isLong} dimColor={!isLong}>
-              {typed} {typed === 1 ? 'word' : 'words'}
-            </Text>
-          ) : (
-            ''
-          )}
-          {typed > 0 ? ' · ' : ' '}
+      <Box flexDirection="row">
+        <Text dimColor>{`${listening}· `}</Text>
+        <Text key="count" color={isLong ? 'warning' : undefined} bold={isLong} dimColor={!isLong}>
+          {`${typed} ${typed === 1 ? 'word' : 'words'}`}
         </Text>
-        <Button
-          key="pause"
-          label="pause"
-          dimColor
-          onPress={async () => {
-            await saveSettings($, s => ({ ...s, enabled: false }))
-            $.ui.toast('Off. Ramble freely.')
-          }}
-        />
+        <Text dimColor>{' · '}</Text>
+        {pause}
       </Box>
     )
   })
