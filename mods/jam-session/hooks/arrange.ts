@@ -75,6 +75,8 @@ Find:
 
 Reply with JSON that matches the schema, and nothing else.`
 
+// Limits (at most 5 clashes, 2 questions, 2-4 options, 12-char headers) live in the
+// prompt and in parseAnalysis: the API refuses a schema with maxItems, maxLength and the like.
 export const ANALYZE_SCHEMA = {
   type: 'object',
   additionalProperties: false,
@@ -83,7 +85,6 @@ export const ANALYZE_SCHEMA = {
     task: { type: 'string' },
     contradictions: {
       type: 'array',
-      maxItems: 5,
       items: {
         type: 'object',
         additionalProperties: false,
@@ -92,18 +93,17 @@ export const ANALYZE_SCHEMA = {
       },
     },
     filler: { type: 'array', items: { type: 'string' } },
-    fillerWords: { type: 'integer', minimum: 0 },
+    fillerWords: { type: 'integer' },
     questions: {
       type: 'array',
-      maxItems: 2,
       items: {
         type: 'object',
         additionalProperties: false,
         required: ['question', 'header', 'options'],
         properties: {
           question: { type: 'string' },
-          header: { type: 'string', maxLength: 12 },
-          options: { type: 'array', minItems: 2, maxItems: 4, items: { type: 'string' } },
+          header: { type: 'string' },
+          options: { type: 'array', items: { type: 'string' } },
         },
       },
     },

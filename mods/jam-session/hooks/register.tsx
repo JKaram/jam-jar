@@ -86,22 +86,28 @@ async function giveBack($: EngineInterface, riff: string, toast: string) {
   await update($, summary, () => null)
   await update($, original, () => null)
   await update($, bypassNext, () => true)
-  await $.prompt.fill({ text: riff, mode: 'replace' }).catch(() => undefined)
+  fillBoxAfterDrop($, riff)
   $.ui.toast(toast)
 }
 
-async function refillIfEmpty($: EngineInterface, text: string) {
+async function replaceIfDifferent($: EngineInterface, text: string) {
   const box = await $.prompt.read()
-  if (box.text.trim() === '') {
+  if (box.text !== text) {
     await $.prompt.fill({ text, mode: 'replace' }).catch(() => undefined)
   }
 }
 
-/** Fills the box now, and again just after the hook settles in case the drop emptied it. */
-async function fillBox($: EngineInterface, text: string) {
-  await $.prompt.fill({ text, mode: 'replace' }).catch(() => undefined)
-  $.clock.after(60, () => {
-    void refillIfEmpty($, text)
+/**
+ * Puts `text` in the box once the dropped submission has settled. Claude Code
+ * puts a dropped prompt back in the box by itself, so a fill made before the
+ * drop ends up beside that copy; replacing afterwards leaves `text` alone.
+ */
+function fillBoxAfterDrop($: EngineInterface, text: string) {
+  $.clock.after(50, () => {
+    void $.prompt.fill({ text, mode: 'replace' }).catch(() => undefined)
+  })
+  $.clock.after(400, () => {
+    void replaceIfDifferent($, text)
   })
 }
 
@@ -139,14 +145,14 @@ export const register: Register = on => {
       const text = s.enabled ? 'On. Riff away.' : 'Off. Ramble freely.'
       $.ui.toast(text)
 
-      return { text: `jam-session · ${text}`, isTextDisplayOnly: true }
+      return { text, isTextDisplayOnly: true }
     }
     if (cmd.kind === 'words') {
       await saveSettings($, s => ({ ...s, words: cmd.words }))
       const text = `Now listening for riffs over ${cmd.words} words.`
       $.ui.toast(text)
 
-      return { text: `jam-session · ${text}`, isTextDisplayOnly: true }
+      return { text, isTextDisplayOnly: true }
     }
     await saveSettings($, s => ({ ...s, model: cmd.model }))
     const text =
@@ -155,7 +161,7 @@ export const register: Register = on => {
         : 'Arranging with Haiku now. Quick and cheap.'
     $.ui.toast(text)
 
-    return { text: `jam-session · ${text}`, isTextDisplayOnly: true }
+    return { text, isTextDisplayOnly: true }
   })
 
   on('prompt.submit', async ($, e, next) => {
@@ -259,11 +265,11 @@ export const register: Register = on => {
       $.clock.after(1000, () => {
         void showReview($)
       })
-      await fillBox($, arranged)
+      fillBoxAfterDrop($, arranged)
 
       return { drop: '♪ Arranged. Review it in the prompt box, then press Enter.' }
     } catch (error) {
-      $.ui.log(`jam-session gave the riff back: ${String(error)}`, { to: 'debug' })
+      $.ui.log(`jam-session gave the riff back: ${error instanceof Error ? error.message : String(error)}`, { to: 'debug' })
       await giveBack($, riff, "The band couldn't reach the model. Your riff is back as you played it.")
 
       return { drop: '♪ Your riff is back in the prompt box, untouched.' }

@@ -1,6 +1,8 @@
 import { expect, mock, test } from 'claude-code/testing'
-import type { Engine } from 'claude-code/testing'
+import type { Engine, MockClock } from 'claude-code/testing'
 import type { On } from 'claude-code'
+
+import { ANALYZE_SCHEMA } from './arrange'
 
 const RIFF =
   'ok so I want a signup page, or maybe login first, and it should use our colours, no wait, the new colours, ' +
@@ -28,25 +30,33 @@ const composer = (text: string) => ({
   origin: { kind: 'composer' as const },
 })
 
-type World = { filled: string[]; asked: string[]; models: string[]; toasts: string[] }
+type World = {
+  filled: string[]
+  asked: string[]
+  models: string[]
+  toasts: string[]
+  box: { text: string }
+  clock: MockClock
+}
 
 /** The engine beneath the plugin: settings, the box, the dialog and the model. */
 const world = (
   on: On,
   opts: { enabled?: boolean; pick?: string; modelFails?: boolean; inTune?: boolean } = {},
 ): World => {
-  const w: World = { filled: [], asked: [], models: [], toasts: [] }
   mock.store(on, { settings: { enabled: opts.enabled ?? true, words: 60, model: 'haiku' } })
-  mock.clock(on)
+  const w: World = { filled: [], asked: [], models: [], toasts: [], box: { text: '' }, clock: mock.clock(on) }
   on('command.register', () => ({ value: { command: 'jamsession' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  // Enter empties the box; a prompt that gets through is sent.
   on('prompt.submit', (_, e) => ({ text: e.text }))
   on('prompt.fill', (_, e) => {
     w.filled.push(e.text)
+    w.box.text = e.mode === 'replace' ? e.text : w.box.text + e.text
 
-    return { isFilled: true, text: e.text, cursor: e.text.length }
+    return { isFilled: true, text: w.box.text, cursor: w.box.text.length }
   })
-  on('prompt.read', () => ({ value: { text: w.filled.at(-1) ?? '', cursor: 0 } }))
+  on('prompt.read', () => ({ value: { text: w.box.text, cursor: 0 } }))
   on('ui.toast', (_, e) => {
     w.toasts.push(String(e.text))
 
@@ -77,6 +87,18 @@ const world = (
   })
 
   return w
+}
+
+/** Presses Enter as a person does: the box empties, and Claude Code puts a dropped prompt back itself. */
+const enter = async ($: Engine, w: World, text: string) => {
+  w.box.text = ''
+  const r = await $.prompt.submit(composer(text))
+  if (r.drop !== undefined) {
+    w.box.text += text
+  }
+  await w.clock.advance(1000)
+
+  return r
 }
 
 const start = ($: Engine) =>
@@ -113,7 +135,7 @@ test('on: "Send as is" sends the riff untouched, with no model call', async ($, 
 test('on: "Arrange it" asks, calls Haiku twice and fills the box', async ($, on) => {
   const w = world(on)
   await start($)
-  const r = await $.prompt.submit(composer(RIFF))
+  const r = await enter($, w, RIFF)
 
   expect(r.drop).toBeDefined()
   expect(w.asked).toEqual([expect.stringContaining('riff'), 'Which comes first?'])
@@ -129,7 +151,7 @@ test('on: "Arrange it" asks, calls Haiku twice and fills the box', async ($, on)
 test('a model failure puts the riff back in the box', async ($, on) => {
   const w = world(on, { modelFails: true })
   await start($)
-  const r = await $.prompt.submit(composer(RIFF))
+  const r = await enter($, w, RIFF)
 
   expect(r.drop).toBeDefined()
   expect(w.filled.at(-1)).toBe(RIFF)
@@ -163,4 +185,40 @@ test('the band shows while on, and pause turns it off', async ($, on) => {
   await $.ui.press({ plugin: 'jam-session', key: 'pause' })
   expect(await ui.find({ type: 'Text', text: /listening/ })).toBeUndefined()
   await ui.unmount()
+})
+
+test('the analyze schema has no keywords the API refuses (a real 400)', () => {
+  const refused = ['maxLength', 'minLength', 'minItems', 'maxItems', 'minimum', 'maximum']
+  const found: string[] = []
+  const walk = (v: unknown) => {
+    if (Array.isArray(v)) {
+      v.forEach(walk)
+    } else if (v !== null && typeof v === 'object') {
+      for (const [k, x] of Object.entries(v)) {
+        if (refused.includes(k)) {
+          found.push(k)
+        }
+        walk(x)
+      }
+    }
+  }
+  walk(ANALYZE_SCHEMA)
+
+  expect(found).toEqual([])
+})
+
+test('after arranging, the box holds the arranged prompt alone', async ($, on) => {
+  const w = world(on)
+  await start($)
+  await enter($, w, RIFF)
+
+  expect(w.box.text).toBe(ARRANGED)
+})
+
+test('after a failure, the box holds the riff once, not twice', async ($, on) => {
+  const w = world(on, { modelFails: true })
+  await start($)
+  await enter($, w, RIFF)
+
+  expect(w.box.text).toBe(RIFF)
 })
