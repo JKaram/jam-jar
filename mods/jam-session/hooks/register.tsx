@@ -26,6 +26,7 @@ const COMMAND = 'jamsession'
 const STORE_KEY = 'settings'
 const ARRANGE = 'Arrange it'
 const SEND = 'Send as is'
+const ALWAYS = 'Always arrange'
 
 const settings = atom({ plugin: 'jam-session', key: 'settings' } as const, DEFAULT_SETTINGS)
 const phase = atom({ plugin: 'jam-session', key: 'phase' } as const, 'idle' as JamPhase)
@@ -197,13 +198,16 @@ export const register: Register = on => {
     const pick = s.auto
       ? ARRANGE
       : await $.ui
-      .ask(`♪ That's a ${words}-word riff. Arrange it into a prompt?`, {
-        header: 'jam-session',
-        options: [ARRANGE, SEND],
-      })
-      .catch(() => SEND)
+          .ask(`♪ That's a ${words}-word riff. Arrange it into a prompt?`, {
+            header: 'jam-session',
+            options: [ARRANGE, ALWAYS, SEND],
+          })
+          .catch(() => SEND)
 
-    if (pick !== ARRANGE) {
+    if (pick === ALWAYS) {
+      await saveSettings($, s => ({ ...s, auto: true }))
+      $.ui.toast('Auto on. Long riffs get arranged without asking. /jamsession auto turns it off.')
+    } else if (pick !== ARRANGE) {
       return next(e)
     }
 

@@ -7,7 +7,7 @@ When you press Enter on a prompt over 60 words, it asks: *"That's a 142-word rif
 ## Commands
 
 - `/jamsession`: turn it on or off (it starts off, and remembers)
-- `/jamsession auto`: skip the "Arrange it?" pop-up and arrange every long riff (questions still come)
+- `/jamsession auto` (or **Always arrange** on the pop-up): skip the "Arrange it?" pop-up and arrange every long riff (questions still come)
 - `/jamsession words 80`: only catch prompts over 80 words
 - `/jamsession model sonnet`: arrange with Sonnet instead of Haiku
 
