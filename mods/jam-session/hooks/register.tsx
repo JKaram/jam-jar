@@ -40,6 +40,7 @@ const asSettings = (value: unknown): JamSettings => {
 
   return {
     enabled: v.enabled === true,
+    auto: v.auto === true,
     words: typeof v.words === 'number' && v.words > 0 ? v.words : DEFAULT_SETTINGS.words,
     model: v.model === 'sonnet' ? 'sonnet' : 'haiku',
   }
@@ -123,7 +124,7 @@ export const register: Register = on => {
     await $.command.register({
       name: COMMAND,
       description: 'Turn jam-session on or off',
-      argumentHint: '[words N | model haiku|sonnet]',
+      argumentHint: '[auto | words N | model haiku|sonnet]',
     })
     const saved = asSettings(await $.store.get(STORE_KEY))
     await update($, settings, () => saved)
@@ -144,6 +145,15 @@ export const register: Register = on => {
         await setPhase($, 'idle')
       }
       const text = s.enabled ? 'On. Riff away.' : 'Off. Ramble freely.'
+      $.ui.toast(text)
+
+      return { text, isTextDisplayOnly: true }
+    }
+    if (cmd.kind === 'auto') {
+      const s = await saveSettings($, s => ({ ...s, auto: !s.auto, enabled: s.auto ? s.enabled : true }))
+      const text = s.auto
+        ? 'Auto on. Long riffs get arranged without asking.'
+        : "Auto off. I'll ask before arranging."
       $.ui.toast(text)
 
       return { text, isTextDisplayOnly: true }
@@ -184,7 +194,9 @@ export const register: Register = on => {
       return next(e)
     }
 
-    const pick = await $.ui
+    const pick = s.auto
+      ? ARRANGE
+      : await $.ui
       .ask(`♪ That's a ${words}-word riff. Arrange it into a prompt?`, {
         header: 'jam-session',
         options: [ARRANGE, SEND],
@@ -334,7 +346,9 @@ export const register: Register = on => {
 
     return (
       <Box>
-        <Text dimColor>♪ jam-session · listening for riffs over {s.words} words </Text>
+        <Text dimColor>
+          ♪ jam-session · {s.auto ? 'auto-arranging' : 'listening for'} riffs over {s.words} words{' '}
+        </Text>
         <Button
           key="pause"
           label="pause"

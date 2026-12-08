@@ -44,9 +44,9 @@ type World = {
 /** The engine beneath the plugin: settings, the box, the dialog and the model. */
 const world = (
   on: On,
-  opts: { enabled?: boolean; pick?: string; answer?: string; modelFails?: boolean; inTune?: boolean; arranged?: string } = {},
+  opts: { enabled?: boolean; auto?: boolean; pick?: string; answer?: string; modelFails?: boolean; inTune?: boolean; arranged?: string } = {},
 ): World => {
-  mock.store(on, { settings: { enabled: opts.enabled ?? true, words: 60, model: 'haiku' } })
+  mock.store(on, { settings: { enabled: opts.enabled ?? true, auto: opts.auto ?? false, words: 60, model: 'haiku' } })
   const w: World = { filled: [], asked: [], models: [], toasts: [], options: [], prompts: [], box: { text: '' }, clock: mock.clock(on) }
   on('command.register', () => ({ value: { command: 'jamsession' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -303,4 +303,31 @@ test('the "(leave to the agent)" marker never reaches the box', async ($, on) =>
   await enter($, w, RIFF)
 
   expect(w.box.text).toBe('Fix the retry logic.\n\nRequirements:\n- Work out whether the count or the backoff is wrong.')
+})
+
+test('auto: a long riff is arranged with no offer, but the questions still come', async ($, on) => {
+  const w = world(on, { auto: true })
+  await start($)
+  const r = await enter($, w, RIFF)
+
+  expect(r.drop).toBeDefined()
+  expect(w.asked).toEqual(['Which comes first?'])
+  expect(w.models).toEqual(['haiku', 'haiku'])
+  expect(w.box.text).toBe(ARRANGED)
+})
+
+test('/jamsession auto switches auto on (and the mod with it), then off', async ($, on) => {
+  const w = world(on, { enabled: false })
+  await start($)
+  const run = (args: string) =>
+    $.command.run({ command: 'jamsession', args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })
+
+  const first = await run('auto')
+  expect(String(first.text)).toContain('Auto on')
+  const r = await enter($, w, RIFF)
+  expect(r.drop).toBeDefined()
+  expect(w.asked.some(q => q.includes('riff'))).toBe(false)
+
+  const second = await run('auto')
+  expect(String(second.text)).toContain('Auto off')
 })

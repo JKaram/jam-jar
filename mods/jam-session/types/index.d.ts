@@ -2,7 +2,7 @@ export type JamPhase = 'idle' | 'working' | 'done' | 'review'
 
 export type JamModel = 'haiku' | 'sonnet'
 
-export type JamSettings = { enabled: boolean; words: number; model: JamModel }
+export type JamSettings = { enabled: boolean; auto: boolean; words: number; model: JamModel }
 
 export type JamSummary = { before: number; after: number; clashes: number }
 

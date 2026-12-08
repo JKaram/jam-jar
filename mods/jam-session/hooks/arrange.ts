@@ -1,6 +1,6 @@
 import type { JamModel, JamSettings, JamSummary } from '../types'
 
-export const DEFAULT_SETTINGS: JamSettings = { enabled: false, words: 60, model: 'haiku' }
+export const DEFAULT_SETTINGS: JamSettings = { enabled: false, auto: false, words: 60, model: 'haiku' }
 export const MIN_WORDS = 10
 export const MAX_WORDS = 1000
 export const TIMEOUT_MS = 20_000
@@ -31,6 +31,7 @@ export const countWords = (text: string): number => {
 
 export type Command =
   | { kind: 'toggle' }
+  | { kind: 'auto' }
   | { kind: 'words'; words: number }
   | { kind: 'model'; model: JamModel }
   | { kind: 'error'; message: string }
@@ -40,6 +41,9 @@ export const parseCommand = (args: string): Command => {
 
   if (verb === undefined) {
     return { kind: 'toggle' }
+  }
+  if (verb === 'auto' && value === undefined) {
+    return { kind: 'auto' }
   }
   if (verb === 'words' && rest.length === 0) {
     const words = Number(value)
@@ -56,7 +60,7 @@ export const parseCommand = (args: string): Command => {
 
   return {
     kind: 'error',
-    message: 'Try /jamsession, /jamsession words 80, or /jamsession model sonnet.',
+    message: 'Try /jamsession, /jamsession auto, /jamsession words 80, or /jamsession model sonnet.',
   }
 }
 
