@@ -2,7 +2,7 @@
 
 A Claude Code mod that catches long, rambling prompts (the kind you get from dictating with `/voice`) and offers to arrange them before they're sent.
 
-When you press Enter on a prompt over 60 words, it asks: *"That's a 142-word riff. Arrange it into a prompt?"* If you say yes, a small model (Haiku by default) finds contradictions, filler and gaps, asks you at most two quick questions, and rewrites it as a clear prompt for the agent: always a goal line first, then only the sections your riff has something real for (**Context**, **Requirements**, **Done when**). A quick fix stays one sentence; a big ask gets the full brief. The result lands in your prompt box to review. Press Enter to send it, or **Undo** to get your own words back.
+When you press Enter on a prompt over 60 words, it asks: *"That's a 142-word riff. Arrange it into a prompt?"* If you say yes, a small model (Haiku by default) finds contradictions, filler and gaps, asks you at most two quick questions (each with a **The agent will know** option, for things your coding agent can work out from the codebase or the conversation), and rewrites it as a clear prompt for the agent: always a goal line first, then only the sections your riff has something real for (**Context**, **Requirements**, **Done when**). A quick fix stays one sentence; a big ask gets the full brief. The result lands in your prompt box to review. Press Enter to send it, or **Undo** to get your own words back.
 
 ## Commands
 

@@ -35,6 +35,8 @@ type World = {
   asked: string[]
   models: string[]
   toasts: string[]
+  options: string[][]
+  prompts: string[]
   box: { text: string }
   clock: MockClock
 }
@@ -42,10 +44,10 @@ type World = {
 /** The engine beneath the plugin: settings, the box, the dialog and the model. */
 const world = (
   on: On,
-  opts: { enabled?: boolean; pick?: string; modelFails?: boolean; inTune?: boolean; arranged?: string } = {},
+  opts: { enabled?: boolean; pick?: string; answer?: string; modelFails?: boolean; inTune?: boolean; arranged?: string } = {},
 ): World => {
   mock.store(on, { settings: { enabled: opts.enabled ?? true, words: 60, model: 'haiku' } })
-  const w: World = { filled: [], asked: [], models: [], toasts: [], box: { text: '' }, clock: mock.clock(on) }
+  const w: World = { filled: [], asked: [], models: [], toasts: [], options: [], prompts: [], box: { text: '' }, clock: mock.clock(on) }
   on('command.register', () => ({ value: { command: 'jamsession' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   // Enter empties the box; a prompt that gets through is sent.
@@ -65,12 +67,14 @@ const world = (
   on('tool.call', { tool: 'AskUserQuestion' }, (_, e) => {
     const question = String(e.questions?.[0]?.question ?? '')
     w.asked.push(question)
-    const answer = question.includes('riff') ? (opts.pick ?? 'Arrange it') : 'Signup'
+    w.options.push((e.questions?.[0]?.options ?? []).map(o => String(o.label)))
+    const answer = question.includes('riff') ? (opts.pick ?? 'Arrange it') : (opts.answer ?? 'Signup')
 
     return { result: { questions: e.questions, answers: { [question]: answer } } }
   })
   on('model.complete', (_, e) => {
     w.models.push(String(e.model))
+    w.prompts.push(String(e.prompt))
     if (opts.modelFails) {
       return { value: { isAnswered: false, reason: 'empty-reply' as const, usage: USAGE } }
     }
@@ -274,4 +278,29 @@ test('the arrange prompt names the section menu', () => {
     expect(ARRANGE_SYSTEM).toContain(heading)
   }
   expect(ARRANGE_SYSTEM).toContain('Never add a section')
+})
+
+test('every question offers "The agent will know", after at most 3 of the model\'s own options', async ($, on) => {
+  const w = world(on)
+  await start($)
+  await enter($, w, RIFF)
+
+  expect(w.options[1]).toEqual(['Signup', 'Login', 'The agent will know'])
+})
+
+test('"The agent will know" tells the rewrite to leave it to the agent, not mark it open', async ($, on) => {
+  const w = world(on, { answer: 'The agent will know' })
+  await start($)
+  await enter($, w, RIFF)
+
+  expect(w.prompts[1]).toContain('A: (leave to the agent)')
+  expect(ARRANGE_SYSTEM).toContain('leave to the agent')
+})
+
+test('the "(leave to the agent)" marker never reaches the box', async ($, on) => {
+  const w = world(on, { arranged: 'Fix the retry logic.\n\nRequirements:\n- Work out whether the count or the backoff is wrong (leave to the agent).' })
+  await start($)
+  await enter($, w, RIFF)
+
+  expect(w.box.text).toBe('Fix the retry logic.\n\nRequirements:\n- Work out whether the count or the backoff is wrong.')
 })

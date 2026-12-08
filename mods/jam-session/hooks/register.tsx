@@ -3,6 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { JamPhase, JamSettings, JamSummary } from '../types'
 import {
+  AGENT_KNOWS,
   ANALYZE_SCHEMA,
   ANALYZE_SYSTEM,
   ARRANGE_SYSTEM,
@@ -227,7 +228,7 @@ export const register: Register = on => {
       const answers: Answer[] = []
       for (const q of analysis.questions) {
         const answer = await $.ui
-          .ask(q.question, { header: q.header, options: q.options })
+          .ask(q.question, { header: q.header, options: [...q.options.slice(0, 3), AGENT_KNOWS] })
           .catch(() => null)
         answers.push({ question: q.question, answer })
       }
