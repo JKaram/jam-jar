@@ -8,16 +8,6 @@
   },
   "plugins": [
     {
-      "name": "jam-commit-messages",
-      "source": "./skills/jam-commit-messages",
-      "description": "A skill that writes clear, conventional git commit messages."
-    },
-    {
-      "name": "jam-welcome",
-      "source": "./mods/jam-welcome",
-      "description": "A tiny mod that greets you from the jam jar when a session starts."
-    },
-    {
       "name": "jam-session",
       "source": "./mods/jam-session",
       "description": "Catches long, rambling prompts and arranges them into a clear prompt you review before it's sent."
