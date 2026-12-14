@@ -2,8 +2,9 @@
 // vp <command> [--flag value | --flag] -> JSON on stdout; exit 1 when result.ok is false.
 // To add commands: create commands/<module>.mjs exporting `commands`, then add one import and one MODULES entry.
 import { commands as intake } from './commands/intake.mjs'
+import { commands as leftovers } from './commands/leftovers.mjs'
 
-const MODULES = [intake]
+const MODULES = [intake, leftovers]
 const commands = Object.assign({}, ...MODULES)
 
 function parseArgs(argv) {

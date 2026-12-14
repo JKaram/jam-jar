@@ -8,6 +8,13 @@ const WARN_BELOW = 10
 const REFUSE_BELOW = 6
 const QUOTED_REPLY = /^>[ \t]|^On .+ wrote:$/m
 
+// Samples may sit in input/samples/ (fixture layout) or directly in input/.
+export function listSamples(input) {
+  const dir = fs.existsSync(path.join(input, 'samples')) ? path.join(input, 'samples') : input
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort()
+  return { dir, files, ids: files.map((f) => path.basename(f, '.md')) }
+}
+
 function run({ input, build }) {
   if (typeof input !== 'string' || typeof build !== 'string') {
     return { ok: false, errors: ['intake needs --input <dir> and --build <dir>'] }
@@ -31,10 +38,7 @@ function run({ input, build }) {
     }
   }
 
-  // Samples may sit in input/samples/ (fixture layout) or directly in input/.
-  const samplesDir = fs.existsSync(path.join(input, 'samples')) ? path.join(input, 'samples') : input
-  const files = fs.readdirSync(samplesDir).filter((f) => f.endsWith('.md')).sort()
-  const ids = files.map((f) => path.basename(f, '.md'))
+  const { files, ids, dir: samplesDir } = listSamples(input)
 
   files.forEach((file, i) => {
     const id = ids[i]
