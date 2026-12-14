@@ -1,0 +1,109 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { split } from '../skills/build-voice-profile/scripts/commands/split.mjs'
+
+const VP = path.join(path.dirname(fileURLToPath(import.meta.url)), '../skills/build-voice-profile/scripts/vp.mjs')
+const make = (channel, n, start = 1) =>
+  Array.from({ length: n }, (_, i) => ({ id: `${channel}${String(start + i).padStart(3, '0')}`, channel }))
+const slack = (n) => make('slack', n)
+const email = (n) => make('email', n)
+const all = (r) => [...r.samples, ...r.dev, ...r.test]
+const countIn = (ids, prefix) => ids.filter((id) => id.startsWith(prefix)).length
+
+test('20 samples split 14/3/3 with disjoint sets covering all ids', () => {
+  const S = slack(20)
+  const r = split(S)
+  assert.deepEqual([r.samples.length, r.dev.length, r.test.length], [14, 3, 3])
+  assert.deepEqual(all(r).sort(), S.map((s) => s.id).sort())
+  assert.equal(new Set(all(r)).size, 20)
+})
+
+test('deterministic for a seed, different across seeds', () => {
+  const S = [...slack(20), ...email(10)]
+  assert.deepEqual(split(S, 7), split(S, 7))
+  assert.notDeepEqual(split(S, 7), split(S, 8))
+})
+
+test('channel with 2 samples keeps both in training', () => {
+  const r = split([...slack(16), ...email(2)])
+  assert.equal(countIn(r.samples, 'email'), 2)
+})
+
+test('dev and test each have at least 2 when total >= 6, keeping 2 training per channel', () => {
+  const r = split(slack(6))
+  assert.deepEqual([r.samples.length, r.dev.length, r.test.length], [2, 2, 2])
+  const r2 = split([...slack(8), ...email(3)])
+  assert.ok(r2.dev.length >= 2 && r2.test.length >= 2)
+  assert.ok(countIn(r2.samples, 'email') >= 2)
+})
+
+test('minimum still met when every channel has only 2', () => {
+  const r = split([...make('a', 2), ...make('b', 2), ...make('c', 2)])
+  assert.ok(r.dev.length >= 2 && r.test.length >= 2)
+})
+
+test('below 6 samples nothing is forced out of training', () => {
+  assert.equal(split(slack(5)).samples.length, 5)
+})
+
+function add(build, entries) {
+  for (const { id, channel } of entries) {
+    const head = channel ? `---\nchannel: ${channel}\naudience: peer\n---\n` : ''
+    fs.writeFileSync(path.join(build, 'scrubbed', `${id}.md`), `${head}text ${id}`)
+  }
+}
+function setup(entries) {
+  const build = fs.mkdtempSync(path.join(os.tmpdir(), 'vp-split-'))
+  fs.mkdirSync(path.join(build, 'scrubbed'))
+  add(build, entries)
+  return build
+}
+function vp(build, ...extra) {
+  const r = spawnSync('node', [VP, 'split', '--build', build, ...extra], { encoding: 'utf8' })
+  return { status: r.status, out: JSON.parse(r.stdout) }
+}
+const ls = (build, d) => fs.readdirSync(path.join(build, d)).map((f) => f.replace('.md', '')).sort()
+
+test('CLI copies files into samples/dev/test and writes split.json; missing channel is other', () => {
+  const build = setup([...slack(12), { id: 'x1', channel: '' }, { id: 'x2', channel: '' }])
+  const { status, out } = vp(build, '--seed', '3')
+  assert.equal(status, 0)
+  assert.equal(out.seed, 3)
+  const saved = JSON.parse(fs.readFileSync(path.join(build, 'split.json')))
+  assert.deepEqual(saved, { seed: 3, samples: out.samples, dev: out.dev, test: out.test })
+  for (const k of ['samples', 'dev', 'test']) assert.deepEqual(ls(build, k), saved[k])
+  assert.ok(saved.samples.includes('x1') && saved.samples.includes('x2'))
+})
+
+test('existing split.json is reused; new ids go to samples', () => {
+  const build = setup(slack(20))
+  const first = vp(build, '--seed', '5').out
+  add(build, make('slack', 2, 21))
+  const second = vp(build, '--seed', '99').out
+  assert.deepEqual(second.dev, first.dev)
+  assert.deepEqual(second.test, first.test)
+  assert.deepEqual(second.samples, [...first.samples, 'slack021', 'slack022'].sort())
+  assert.equal(second.seed, 5)
+  assert.deepEqual(ls(build, 'samples'), second.samples)
+})
+
+test('--reset with a new seed produces a fresh assignment', () => {
+  const build = setup(slack(30))
+  const first = vp(build, '--seed', '1').out
+  const second = vp(build, '--seed', '2', '--reset').out
+  assert.equal(second.seed, 2)
+  assert.notDeepEqual(second.dev, first.dev)
+  assert.deepEqual(ls(build, 'dev'), second.dev)
+  assert.equal(new Set(all(second)).size, 30)
+})
+
+test('errors without --build or scrubbed folder', () => {
+  assert.equal(spawnSync('node', [VP, 'split'], { encoding: 'utf8' }).status, 1)
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'vp-split-'))
+  assert.equal(vp(empty).status, 1)
+})

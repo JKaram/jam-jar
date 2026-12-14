@@ -3,8 +3,9 @@
 // To add commands: create commands/<module>.mjs exporting `commands`, then add one import and one MODULES entry.
 import { commands as intake } from './commands/intake.mjs'
 import { commands as leftovers } from './commands/leftovers.mjs'
+import { commands as splitCmd } from './commands/split.mjs'
 
-const MODULES = [intake, leftovers]
+const MODULES = [intake, leftovers, splitCmd]
 const commands = Object.assign({}, ...MODULES)
 
 function parseArgs(argv) {
