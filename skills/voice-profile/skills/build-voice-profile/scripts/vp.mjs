@@ -5,7 +5,9 @@ import { commands as intake } from './commands/intake.mjs'
 import { commands as leftovers } from './commands/leftovers.mjs'
 import { commands as splitCmd } from './commands/split.mjs'
 
-const MODULES = [intake, leftovers, splitCmd]
+import { commands as measureCmd } from './commands/measure.mjs'
+
+const MODULES = [intake, leftovers, splitCmd, measureCmd]
 const commands = Object.assign({}, ...MODULES)
 
 function parseArgs(argv) {
