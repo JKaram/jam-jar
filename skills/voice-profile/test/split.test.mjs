@@ -42,9 +42,43 @@ test('dev and test each have at least 2 when total >= 6, keeping 2 training per 
   assert.ok(countIn(r2.samples, 'email') >= 2)
 })
 
-test('minimum still met when every channel has only 2', () => {
-  const r = split([...make('a', 2), ...make('b', 2), ...make('c', 2)])
-  assert.ok(r.dev.length >= 2 && r.test.length >= 2)
+const noEmptyChannel = (r, S) => {
+  for (const c of new Set(S.map((s) => s.channel))) assert.ok(countIn(r.samples, c) >= 1, `channel ${c} has no training`)
+}
+
+test('three channels of 2: no channel loses all training; warns that dev/test are small', () => {
+  const S = [...make('a', 2), ...make('b', 2), ...make('c', 2)]
+  const r = split(S)
+  noEmptyChannel(r, S)
+  assert.ok(r.dev.length < 2 || r.test.length < 2)
+  assert.ok(r.warnings.length >= 1)
+  assert.ok(r.warnings.every((w) => !/held-out/.test(w)))
+})
+
+test('six channels of 1: nothing set aside from single-sample channels, warns', () => {
+  const S = ['a', 'b', 'c', 'd', 'e', 'f'].flatMap((c) => make(c, 1))
+  const r = split(S)
+  noEmptyChannel(r, S)
+  assert.equal(r.dev.length + r.test.length, 0)
+  assert.equal(r.warnings.length, 2)
+})
+
+test('a 1-sample channel is never a donor', () => {
+  const S = [...slack(4), ...email(1), ...make('fax', 1)]
+  const r = split(S)
+  noEmptyChannel(r, S)
+  assert.equal(countIn(r.samples, 'email'), 1)
+  assert.ok(r.warnings.length >= 1)
+})
+
+test('no warnings when dev and test reach 2', () => {
+  assert.deepEqual(split(slack(20)).warnings, [])
+  assert.deepEqual(split(slack(6)).warnings, [])
+})
+
+test('mixed 2- and 1-sample channels keep one training each', () => {
+  const S = [...slack(3), ...make('a', 2), ...make('b', 1)]
+  noEmptyChannel(split(S), S)
 })
 
 test('below 6 samples nothing is forced out of training', () => {
@@ -106,4 +140,13 @@ test('errors without --build or scrubbed folder', () => {
   assert.equal(spawnSync('node', [VP, 'split'], { encoding: 'utf8' }).status, 1)
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'vp-split-'))
   assert.equal(vp(empty).status, 1)
+})
+
+test('corrupt split.json returns ok:false naming the file', () => {
+  const build = setup(slack(10))
+  fs.writeFileSync(path.join(build, 'split.json'), '{nope')
+  const { status, out } = vp(build)
+  assert.equal(status, 1)
+  assert.equal(out.ok, false)
+  assert.match(out.errors[0], /split\.json/)
 })

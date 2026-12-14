@@ -12,8 +12,9 @@ const MIN_TOTAL_FOR_MIN = 6
 //     at least 2 training samples (dev is filled first, test from what is left).
 //  2. If total >= 6 and dev or test still has fewer than 2, top it up one sample at a time from
 //     the channel with the most training samples left, still keeping 2 in training.
-//  3. If that is impossible (every channel is down to 2), repeat step 2 keeping only 1, then 0,
-//     so the minimum is met whenever the total allows it.
+//  3. If that is impossible (every channel is down to 2), repeat step 2 keeping only 1. A channel
+//     never drops below 1 training sample, so a 1-sample channel never donates.
+//  4. If dev or test is still under 2, return it smaller and add a warning.
 export function split(samples, seed = 1) {
   const rand = mulberry32(seed)
   const byChannel = new Map()
@@ -33,7 +34,7 @@ export function split(samples, seed = 1) {
 
   if (samples.length >= MIN_TOTAL_FOR_MIN) {
     for (const set of ['dev', 'test']) {
-      for (const keep of [2, 1, 0]) {
+      for (const keep of [2, 1]) {
         while (groups.reduce((s, g) => s + g[set].length, 0) < MIN_HELD_OUT) {
           const donor = groups.filter((g) => g.train.length > keep).sort((a, b) => b.train.length - a.train.length)[0]
           if (!donor) break
@@ -44,7 +45,15 @@ export function split(samples, seed = 1) {
   }
 
   const flat = (key) => groups.flatMap((g) => g[key]).sort()
-  return { samples: flat('train'), dev: flat('dev'), test: flat('test') }
+  const out = { samples: flat('train'), dev: flat('dev'), test: flat('test'), warnings: [] }
+  if (samples.length >= MIN_TOTAL_FOR_MIN) {
+    for (const [set, what] of [['dev', 'tuning my draft'], ['test', 'the final test']]) {
+      if (out[set].length < MIN_HELD_OUT) {
+        out.warnings.push(`Only ${out[set].length} message${out[set].length === 1 ? '' : 's'} set aside for ${what}; add more messages across your channels for a fairer test.`)
+      }
+    }
+  }
+  return out
 }
 
 function run({ build, seed, reset }) {
@@ -62,13 +71,21 @@ function run({ build, seed, reset }) {
 
   const splitFile = path.join(build, 'split.json')
   let result
+  let warnings = []
   if (!reset && fs.existsSync(splitFile)) {
-    const prior = JSON.parse(fs.readFileSync(splitFile, 'utf8'))
+    let prior
+    try {
+      prior = JSON.parse(fs.readFileSync(splitFile, 'utf8'))
+    } catch (e) {
+      return { ok: false, errors: [`could not read ${splitFile}: ${e.message}; delete it or pass --reset`] }
+    }
     const known = new Set([...prior.samples, ...prior.dev, ...prior.test])
     const fresh = found.filter((s) => !known.has(s.id)).map((s) => s.id)
     result = { seed: prior.seed, samples: [...prior.samples, ...fresh].sort(), dev: prior.dev, test: prior.test }
   } else {
-    result = { seed: seedNum, ...split(found, seedNum) }
+    const { warnings: w, ...assignment } = split(found, seedNum)
+    result = { seed: seedNum, ...assignment }
+    warnings = w
   }
 
   const sets = ['samples', 'dev', 'test']
@@ -81,7 +98,7 @@ function run({ build, seed, reset }) {
     }
   }
   fs.writeFileSync(splitFile, JSON.stringify(result, null, 2) + '\n')
-  return { ok: true, ...result, missing }
+  return { ok: true, ...result, missing, warnings }
 }
 
 export const commands = { split: run }
