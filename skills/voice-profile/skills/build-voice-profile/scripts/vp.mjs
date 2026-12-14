@@ -24,6 +24,11 @@ if (!run) {
   console.log(JSON.stringify({ ok: false, errors: [`unknown command: ${command ?? '(none)'}`], commands: Object.keys(commands) }))
   process.exit(1)
 }
-const result = await run(parseArgs(rest))
+let result
+try {
+  result = await run(parseArgs(rest))
+} catch (e) {
+  result = { ok: false, errors: [e.message] }
+}
 console.log(JSON.stringify(result, null, 2))
 if (result?.ok === false) process.exit(1)

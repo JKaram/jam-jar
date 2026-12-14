@@ -12,6 +12,9 @@ function run({ input, build }) {
   if (typeof input !== 'string' || typeof build !== 'string') {
     return { ok: false, errors: ['intake needs --input <dir> and --build <dir>'] }
   }
+  if (!fs.existsSync(input) || !fs.statSync(input).isDirectory()) {
+    return { ok: false, errors: [`input folder not found: ${input}`] }
+  }
   const errors = []
   const warnings = []
   const missing = {}

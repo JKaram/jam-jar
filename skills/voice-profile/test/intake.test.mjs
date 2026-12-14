@@ -68,6 +68,20 @@ test('intake reports missing header fields per sample', () => {
   assert.deepEqual(out.missing, { '003': ['audience', 'purpose'] })
   assert.equal(out.ok, true)
 })
+test('nonexistent input dir gives JSON error on stdout and exit 1', () => {
+  const { status, out } = intake({ input: path.join(os.tmpdir(), 'vp-no-such-dir'), build: path.join(os.tmpdir(), 'vp-b') })
+  assert.equal(status, 1)
+  assert.equal(out.ok, false)
+  assert.match(out.errors[0], /vp-no-such-dir/)
+})
+test('unreadable sample is reported as JSON, not a stack trace', () => {
+  const d = setup(12)
+  fs.mkdirSync(path.join(d.input, '013.md'))
+  const { status, out } = intake(d)
+  assert.equal(status, 1)
+  assert.equal(out.ok, false)
+  assert.ok(out.errors.length > 0)
+})
 test('unknown command exits 1', () => {
   const r = spawnSync('node', [VP, 'nope'], { encoding: 'utf8' })
   assert.equal(r.status, 1)
