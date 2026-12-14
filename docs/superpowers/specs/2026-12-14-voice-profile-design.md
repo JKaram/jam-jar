@@ -165,16 +165,47 @@ context: "can you cover thursday?"   # optional: what it replied to
 can't thursday, dentist. could do friday morning if that helps
 ```
 
-The header can be partial. The builder fills gaps and asks the user
-about any it can't infer.
+The header can be partial. **Channel and audience** are required by the
+time analysis runs: the UI collects them with two taps per message, and
+the builder asks about any still missing. **Purpose** is inferred by the
+agent and shown for correction, not typed. **Context** (what the message
+replied to) is optional but encouraged for replies: a short reply only
+makes sense next to its question, and the default-AI comparison needs
+the same prompt. Context is someone else's words, so it is scrubbed like
+the body and never used as evidence of the person's voice; excerpts come
+from the body only.
 
 `options.json` holds: profile name, keep or don't keep samples, which
 channels to cover, and where to install the generated skill.
 
-Guidance shown to users: aim for ~20+ messages across the situations
-they write most. The builder warns below a minimum (starting point: 10)
-and lists which situations are thin. Exact numbers are the builder's
-call, to be tuned against real sample sets.
+### Which messages to ask for
+
+Guidance shown before the person pastes anything:
+
+- **Their own, actually sent.** No drafts, templates, or messages someone
+  else or an AI wrote or heavily edited: those teach the profile default
+  AI writing.
+- **Recent,** roughly the last few months.
+- **Everyday over careful.** Short Slack replies count as much as long
+  emails, and they're most of what the agent will draft.
+- **A spread of situations,** including saying no, bad news, disagreeing,
+  asking for something, thanks and apologies.
+- **Leave out** quoted replies, forwarded text, auto-signatures, pasted
+  code or logs.
+
+Target for about 20: roughly 10 Slack, 5 email, and at least one of each
+harder moment; a coverage view tracks this. The builder warns below a
+minimum (starting point: 10) and lists which situations are thin. Exact
+numbers are the builder's call, to be tuned against real sample sets.
+
+### How the agent talks to the person
+
+The agent speaks as "I" throughout, in the browser and the terminal: it
+is the same agent that will later draft their messages. Every step says
+what's happening, why, and what's next, including how long it takes and
+what is kept. Internal terms ("held-out", "claims", "evidence") never
+appear. Draft wording per step lives in the living doc's journey
+section.
 
 ## The pipeline
 
@@ -224,9 +255,10 @@ the page submits, so the user never types "done" in the terminal.
 
 Screens:
 
-1. **Samples and options.** Paste or drop messages, optionally set
-   channel, audience and purpose per message, choose options. Submitting
-   writes `samples/` + `options.json`.
+1. **Samples and options.** Paste or drop messages; tap channel and
+   audience for each; optionally paste what it replied to; choose
+   options. A coverage view shows thin situations. Submitting writes
+   `samples/` + `options.json`.
 2. **Questions.** The agent's questions from step 3 ("Dana: manager or
    peer?", "Is 'cheers' your usual sign-off?", "No examples of saying no.
    How would you turn down a request from your manager?"). Answers can

@@ -158,7 +158,7 @@ Expected: PASS
 
 **Interfaces:**
 - Consumes: `parseSample`, intake ids.
-- Produces: `text.PLACEHOLDER = /\[[A-Z][A-Z_]*\]/g`; `text.words(s) -> string[]` (a placeholder is one word); `text.sentences(s) -> string[]`; `text.normalize(s) -> string` (NFKC, curly→straight quotes, collapse whitespace, trim); `leftovers(raw: string, scrubbed: string) -> [{ kind: 'email'|'url'|'phone'|'handle'|'name', match: string }]`; `vp leftovers --input <dir> --build <dir>` compares each input sample with `build/scrubbed/<id>.md` → `{ ok, flags: { [id]: Flag[] }, missing: string[] }`.
+- Produces: `text.PLACEHOLDER = /\[[A-Z][A-Z_]*\]/g`; `text.words(s) -> string[]` (a placeholder is one word); `text.sentences(s) -> string[]`; `text.normalize(s) -> string` (NFKC, curly→straight quotes, collapse whitespace, trim); `leftovers(raw: string, scrubbed: string) -> [{ kind: 'email'|'url'|'phone'|'handle'|'name', match: string }]`; `vp leftovers --input <dir> --build <dir>` compares each input sample with `build/scrubbed/<id>.md` (body and `context` header both) → `{ ok, flags: { [id]: Flag[] }, missing: string[] }`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -172,6 +172,7 @@ test('does not flag placeholders or sentence-initial capitals or "I"', () => {
   assert.deepEqual(leftovers('Thanks Dana. I agree', 'Thanks [NAME]. I agree'), [])
 })
 test('reports samples with no scrubbed file', () => {})
+test('checks the context header as well as the body', () => {})
 ```
 
 - [ ] **Step 2: Run to verify they fail** — `node --test skills/voice-profile/test/` → FAIL
@@ -409,7 +410,7 @@ Pipeline the SKILL.md prescribes (numbers match the spec's steps; each line name
 10. Blind: drafts for `test/` the same way → `runs/blind/drafts/`; `vp blind-pairs`; show each pair, ask "Which one did you write?" (A / B / Can't tell); write `blind-answers.json`; `vp blind-score`; for each spotted pair ask what gave it away; offer one revision round using those notes (dev only, never re-test on the same test set).
 11. Review: show `evidence.md` summary and the profile; opt-out: `vp kept-lines`, user approves each or compile paraphrases; `vp install`; tell the user where it was installed and how to give feedback. If the session looks remote/cloud (no persistent home), warn that the installed profile may not survive the session.
 
-Prompt files: each states its input files, its exact output path and shape (from Shared data shapes), and its rules. Key rules to encode: scrub replaces people/companies/clients/projects/places/numbers that identify with `[NAME]`, `[COMPANY]`, `[CLIENT]`, `[PROJECT]`, `[PLACE]`, `[NUMBER]`, changing nothing else (spelling, case, punctuation stay exactly); analyze statements are phrased as differences from the default ("Declines in one clause with the reason, no apology" not "direct"); merge never invents a claim without an excerpt or answer; draft gets nothing but the profile and the situation.
+Prompt files: each states its input files, its exact output path and shape (from Shared data shapes), and its rules. Key rules to encode: all user-facing wording speaks as "I", says what's happening, why and what's next, and never uses "held-out", "claims" or "evidence"; questions.md infers `purpose` for every sample (shown for correction) and asks for any missing `channel`/`audience`, which are required before step 4; scrub covers the `context` header as well as the body; scrub replaces people/companies/clients/projects/places/numbers that identify with `[NAME]`, `[COMPANY]`, `[CLIENT]`, `[PROJECT]`, `[PLACE]`, `[NUMBER]`, changing nothing else (spelling, case, punctuation stay exactly); analyze statements are phrased as differences from the default ("Declines in one clause with the reason, no apology" not "direct"); merge never invents a claim without an excerpt or answer; draft gets nothing but the profile and the situation.
 
 - [ ] **Step 1: Write the failing test**
 
