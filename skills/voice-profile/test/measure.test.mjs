@@ -111,3 +111,12 @@ test('vp measure writes measures.json from the training set', () => {
   assert.equal(bad.status, 1)
   assert.equal(JSON.parse(bad.stdout).ok, false)
 })
+
+test('CRLF bodies measure the same as LF', () => {
+  const lf = ['Hi [NAME],\n\nAttached.\nThanks,\nJ', 'Hi [NAME],\n\nDone.\nThanks,\nJ']
+  const crlf = lf.map((b) => b.replace(/\n/g, '\r\n'))
+  assert.deepEqual(measure(crlf), measure(lf))
+  assert.equal(measure(crlf).multi_paragraph_rate, 1)
+  assert.deepEqual(measure(crlf).greetings[0], { form: 'hi', rate: 1 })
+  assert.deepEqual(measure(crlf).signoffs[0], { form: 'j', rate: 1 })
+})

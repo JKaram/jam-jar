@@ -49,7 +49,8 @@ function topForms(forms, n) {
 }
 
 // Pure: measure(bodies) takes plain message strings (no headers), so compare can reuse it on drafts.
-export function measure(bodies) {
+export function measure(rawBodies) {
+  const bodies = rawBodies.map((b) => b.replace(/\r\n?/g, '\n')) // CRLF-safe for every metric
   const n = bodies.length
   const rate = (pred) => (n ? bodies.filter(pred).length / n : 0)
   const bodyWords = bodies.map(words)
