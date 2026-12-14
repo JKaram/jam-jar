@@ -1,0 +1,29 @@
+#!/usr/bin/env node
+// vp <command> [--flag value | --flag] -> JSON on stdout; exit 1 when result.ok is false.
+// To add commands: create commands/<module>.mjs exporting `commands`, then add one import and one MODULES entry.
+import { commands as intake } from './commands/intake.mjs'
+
+const MODULES = [intake]
+const commands = Object.assign({}, ...MODULES)
+
+function parseArgs(argv) {
+  const flags = {}
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) continue
+    const key = argv[i].slice(2)
+    const next = argv[i + 1]
+    if (next === undefined || next.startsWith('--')) flags[key] = true
+    else flags[key] = argv[++i]
+  }
+  return flags
+}
+
+const [command, ...rest] = process.argv.slice(2)
+const run = commands[command]
+if (!run) {
+  console.log(JSON.stringify({ ok: false, errors: [`unknown command: ${command ?? '(none)'}`], commands: Object.keys(commands) }))
+  process.exit(1)
+}
+const result = await run(parseArgs(rest))
+console.log(JSON.stringify(result, null, 2))
+if (result?.ok === false) process.exit(1)

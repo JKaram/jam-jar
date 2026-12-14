@@ -1,0 +1,7 @@
+{
+  "name": "voice-profile",
+  "version": "0.1.0",
+  "description": "Turns a folder of your writing samples into a tested writing-voice skill.",
+  "author": { "name": "Jamie" },
+  "license": "MIT"
+}

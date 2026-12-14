@@ -25,6 +25,7 @@ In the desktop app: click **+** next to the prompt box → **Plugins** → **Add
 | Name | Kind | What it does |
 | --- | --- | --- |
 | `jam-session` | mod | Catches long, rambling prompts (great with `/voice`) and rewrites them as a goal line plus only the sections that apply (Context · Requirements · Done when), for you to review. Toggle with `/jamsession`. |
+| `voice-profile` | plugin | Turns a folder of your writing samples into a tested writing-voice skill, built and checked by a zero-dependency Node CLI. |
 
 ## Layout
 

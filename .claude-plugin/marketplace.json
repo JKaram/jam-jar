@@ -11,6 +11,11 @@
       "name": "jam-session",
       "source": "./mods/jam-session",
       "description": "Catches long, rambling prompts and arranges them into a clear prompt you review before it's sent."
+    },
+    {
+      "name": "voice-profile",
+      "source": "./skills/voice-profile",
+      "description": "Turns a folder of your writing samples into a tested writing-voice skill."
     }
   ]
 }
