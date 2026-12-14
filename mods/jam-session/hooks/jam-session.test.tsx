@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine, EngineCall, MockClock } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { ANALYZE_SCHEMA, ARRANGE_SYSTEM } from './arrange'
+import { ANALYZE_SCHEMA, ARRANGE_SYSTEM, parseAnalysis } from './arrange'
 
 const RIFF =
   'ok so I want a signup page, or maybe login first, and it should use our colours, no wait, the new colours, ' +
@@ -82,7 +82,7 @@ const world = (
     const text = isAnalyze
       ? JSON.stringify(
           opts.inTune
-            ? { ...ANALYSIS, contradictions: [], questions: [], isInTune: true }
+            ? { ...ANALYSIS, contradictions: [], questions: [], filler: [], fillerWords: 0, isInTune: true }
             : ANALYSIS,
         )
       : (opts.arranged ?? ARRANGED)
@@ -391,4 +391,11 @@ test('the band counts words live as you type, and keeps the listening text', asy
   await box($).change({ text: '', cursor: 0, origin: { kind: 'clear' } })
   expect(await ui.find({ type: 'Text', text: /\d+ words?$/ })).toBeUndefined()
   await ui.unmount()
+})
+
+test('any filler means it gets arranged, even if the model calls it in tune', () => {
+  const clean = { ...ANALYSIS, contradictions: [], questions: [], filler: [], fillerWords: 0, isInTune: true }
+  expect(parseAnalysis(JSON.stringify(clean)).isInTune).toBe(true)
+  expect(parseAnalysis(JSON.stringify({ ...clean, filler: ['basically'], fillerWords: 1 })).isInTune).toBe(false)
+  expect(parseAnalysis(JSON.stringify({ ...clean, fillerWords: 2 })).isInTune).toBe(false)
 })

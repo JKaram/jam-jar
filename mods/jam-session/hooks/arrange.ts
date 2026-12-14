@@ -77,7 +77,7 @@ Find:
 2. contradictions: places where they said two things that can't both be true. Quote each side in a few words.
 3. filler: phrases that add nothing, such as "ok so", "basically", "you know", false starts and repeats. Count their words in fillerWords.
 4. questions: at most 2, only for a contradiction or a gap that would change the result and that only the person can settle. Give each 2 or 3 short options and a header of at most 12 characters. Never ask what you can reasonably infer or what the agent can find out.
-5. isInTune: true only if there are no contradictions and no questions, and filler is under 10% of the words.
+5. isInTune: true only if a rewrite could not make it any shorter or clearer: no contradictions, no questions, no filler at all, and no wordy phrasing to tighten. Dictated prompts almost never qualify. When unsure, false.
 
 Reply with JSON that matches the schema, and nothing else.`
 
@@ -161,13 +161,17 @@ export const parseAnalysis = (text: string): Analysis => {
     .filter(q => q.question !== '' && q.options.length >= 2)
     .slice(0, 2)
 
+  const filler = list(r.filler).filter(isString)
+  const fillerWords = typeof r.fillerWords === 'number' && r.fillerWords >= 0 ? Math.round(r.fillerWords) : 0
+
+  // Errs toward arranging: any filler at all means there's something to cut.
   return {
     task: isString(r.task) ? r.task : '',
     contradictions,
-    filler: list(r.filler).filter(isString),
-    fillerWords: typeof r.fillerWords === 'number' && r.fillerWords >= 0 ? Math.round(r.fillerWords) : 0,
+    filler,
+    fillerWords,
     questions,
-    isInTune: r.isInTune === true && contradictions.length === 0 && questions.length === 0,
+    isInTune: r.isInTune === true && contradictions.length === 0 && questions.length === 0 && filler.length === 0 && fillerWords === 0,
   }
 }
 
@@ -189,9 +193,9 @@ Never add a section to fill a template. Never write "none stated", "unknown" or 
 Rules:
 - Keep every concrete detail: file names, paths, numbers, names, error messages and code.
 - Settle each contradiction using their answers. Where an answer is "(leave to the agent)", don't settle it or mark it open: keep the point neutral so the agent decides from the codebase and conversation, for example "Use the existing colours (check which are current)". Never write the words "leave to the agent". Where a question was skipped, add "(?) " and the open question as a bullet in the section it belongs to, or after the goal.
-- Drop filler, false starts and repeats. Add nothing they didn't say.
-- Keep their own wording and voice where it's already clear, in the language they used.
-- Make it shorter than the original.
+- Cut hard: drop filler words, hedges ("I think", "maybe", "just", "kind of"), pleasantries, false starts, repeats and over-explaining. Say each point once, in the fewest plain words. Add nothing they didn't say.
+- Keep their key terms and the language they used, but rephrase anything wordy.
+- Make it noticeably shorter than the original.
 
 Output only the rewritten prompt, with no preamble or comment.`
 
