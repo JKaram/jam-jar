@@ -237,7 +237,15 @@ the user tells the agent what to say. *(Builder's-check call.)*
 
 **Why two held-out sets:** tuning against the same messages used for the
 blind test would make the test flatter the profile. `test/` is never
-seen before step 10.
+seen before step 10: the agent that writes the profile never reads a
+set-aside message, and the tuning judge describes differences without
+quoting the real messages.
+
+**Sizes:** with 20 or more messages, at least 4 go to the blind test
+(about 20%) and at least 2 to tuning, keeping at least 2 per channel in
+training. A re-test after a blind test needs a fresh build with new
+messages; reshuffling would test on messages the person already read
+in review.
 
 **Blind test result:** reported to the user, not used as a hard gate:
 with a handful of pairs the statistics are weak. Each pair the user gets
@@ -306,7 +314,7 @@ Decided with Jamie:
   visual companion).
 - Packaged as a jam-jar plugin under `skills/` (a skill with bundled
   scripts), listed in `.claude-plugin/marketplace.json`.
-- All data stays on the user's machine.
+- Every file the builder keeps is scrubbed and stays on the user's machine. The messages are still read by the model, and Claude Code keeps its own session history; the opt-out doesn't delete that, and the builder says so.
 - **Hosts:** local Claude Code (CLI and desktop app) for v1. Cloud or
   remote sessions, where `~/.claude` may not persist, are out of scope;
   there the terminal fallback still works, but the user is warned the

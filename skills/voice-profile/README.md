@@ -29,7 +29,7 @@ When it's done, ask for a draft ("reply to Sam: can't make Thursday"). If a draf
 
 ## Your messages
 
-- Names and identifying details are removed before anything is saved, and every file the builder keeps stays on your computer.
+- Every file the builder keeps has names and identifying details removed and stays on your computer.
 - Like everything in a Claude Code chat, your messages are read by the model, and Claude Code keeps its own history of the session (under `~/.claude/projects/`). That history can hold your original wording, and nothing here deletes it.
 - **Keep your messages (default):** the scrubbed messages stay in `~/.claude/voice-profiles/<name>/build/`, so you can rebuild later. Notes on drafts that didn't sound right go in `~/.claude/voice-profiles/<name>/feedback.md`.
 - **Don't keep them:** the builder works in a temporary folder and deletes it, scrubbed messages included, when the profile is installed or the run stops. Before installing, you approve every line of your own writing left in the profile.
