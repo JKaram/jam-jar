@@ -14,7 +14,6 @@ const summary = atom({ plugin: 'jam-session', key: 'summary' }, null);
 const original = atom({ plugin: 'jam-session', key: 'original' }, null);
 const bypassNext = atom({ plugin: 'jam-session', key: 'bypassNext' }, false);
 const draftWords = atom({ plugin: 'jam-session', key: 'draftWords' }, 0);
-/** Keeps the live word count in step with the box, redrawing only when it moves. */
 async function countDraft($, text) {
     const n = countWords(text);
     if ((await read($, draftWords)) !== n) {
@@ -30,10 +29,8 @@ const asSettings = (value) => {
         model: v.model === 'sonnet' ? 'sonnet' : 'haiku',
     };
 };
-/** A model call failed, timed out, or answered something unusable. */
 class OffKey extends Error {
 }
-// The hopping-notes timer. Module-level: it starts over on a reload, as it should.
 let notes;
 function stopNotes() {
     notes?.cancel();
@@ -60,7 +57,6 @@ async function saveSettings($, change) {
     await $.store.set(STORE_KEY, next);
     return next;
 }
-/** Puts the person's words back in the box and lets their next Enter through untouched. */
 async function giveBack($, riff, toast) {
     await setPhase($, 'idle');
     await update($, summary, () => null);
@@ -75,11 +71,6 @@ async function replaceIfDifferent($, text) {
         await $.prompt.fill({ text, mode: 'replace' }).catch(() => undefined);
     }
 }
-/**
- * Puts `text` in the box once the dropped submission has settled. Claude Code
- * puts a dropped prompt back in the box by itself, so a fill made before the
- * drop ends up beside that copy; replacing afterwards leaves `text` alone.
- */
 function fillBoxAfterDrop($, text) {
     $.clock.after(50, () => {
         void $.prompt.fill({ text, mode: 'replace' }).catch(() => undefined);
@@ -141,7 +132,6 @@ export const register = on => {
         return { text, isTextDisplayOnly: true };
     });
     on('prompt.submit', async ($, e, next) => {
-        // The prompt the person reviewed (or got back) goes straight through, once.
         if (await read($, bypassNext)) {
             await update($, bypassNext, () => false);
             if ((await read($, phase)) === 'review') {
@@ -173,7 +163,6 @@ export const register = on => {
         const riff = e.text;
         await startWorking($);
         try {
-            // Call 1 · analyze
             const first = await $.model.complete({
                 model: s.model,
                 system: ANALYZE_SYSTEM,
@@ -191,7 +180,6 @@ export const register = on => {
                 $.ui.toast('Already in tune. Sending it as you wrote it.');
                 return next(e);
             }
-            // Questions · at most 2; Esc skips one
             await update($, step, () => 1);
             const answers = [];
             for (const q of analysis.questions) {
@@ -200,7 +188,6 @@ export const register = on => {
                     .catch(() => null);
                 answers.push({ question: q.question, answer });
             }
-            // Call 2 · arrange
             await update($, step, () => 2);
             const second = await $.model.complete({
                 model: s.model,
@@ -217,7 +204,6 @@ export const register = on => {
             if (arranged === '') {
                 throw new OffKey('empty arrangement');
             }
-            // Review · a short "Arranged!" burst, then the band with Undo
             await update($, summary, () => ({
                 before: words,
                 after: countWords(arranged),
@@ -238,13 +224,11 @@ export const register = on => {
             return { drop: '♪ Your riff is back in the prompt box, untouched.' };
         }
     });
-    // The person typing or pasting.
     on('prompt.edit', async ($, e, next) => {
         const r = await next(e);
         await countDraft($, r.text);
         return r;
     });
-    // Everything else that changes the box: history, a clear or submit, undo, a fill, dictation.
     on('prompt.change', async ($, e, next) => {
         await countDraft($, e.text);
         return next(e);

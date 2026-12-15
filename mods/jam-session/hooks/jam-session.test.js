@@ -19,13 +19,11 @@ const composer = (text) => ({
     wait: false,
     origin: { kind: 'composer' },
 });
-/** The engine beneath the plugin: settings, the box, the dialog and the model. */
 const world = (on, opts = {}) => {
     mock.store(on, { settings: { enabled: opts.enabled ?? true, auto: opts.auto ?? false, words: 60, model: 'haiku' } });
     const w = { filled: [], asked: [], models: [], toasts: [], options: [], prompts: [], box: { text: '' }, clock: mock.clock(on) };
     on('command.register', () => ({ value: { command: 'jamsession' } }));
     on('session.start', (_, e) => ({ cwd: e.cwd }));
-    // Enter empties the box; a prompt that gets through is sent.
     on('prompt.submit', (_, e) => ({ text: e.text }));
     on('prompt.fill', (_, e) => {
         w.filled.push(e.text);
@@ -60,7 +58,6 @@ const world = (on, opts = {}) => {
     });
     return w;
 };
-/** Presses Enter as a person does: the box empties, and Claude Code puts a dropped prompt back itself. */
 const enter = async ($, w, text) => {
     w.box.text = '';
     const r = await $.prompt.submit(composer(text));
@@ -101,7 +98,6 @@ test('on: "Arrange it" asks, calls Haiku twice and fills the box', async ($, on)
     expect(w.asked).toEqual([expect.stringContaining('riff'), 'Which comes first?']);
     expect(w.models).toEqual(['haiku', 'haiku']);
     expect(w.filled.at(-1)).toBe(ARRANGED);
-    // The reviewed prompt goes through on the next Enter, uncaught.
     const sent = await $.prompt.submit(composer(ARRANGED + ' and add a terms checkbox to the form please'));
     expect(sent.text).toStartWith('Task:');
     expect(w.asked).toHaveLength(2);
@@ -113,7 +109,6 @@ test('a model failure puts the riff back in the box', async ($, on) => {
     expect(r.drop).toBeDefined();
     expect(w.filled.at(-1)).toBe(RIFF);
     expect(w.toasts.some(t => t.includes('back'))).toBe(true);
-    // And Enter now sends it as is.
     const again = await $.prompt.submit(composer(RIFF));
     expect(again.text).toBe(RIFF);
 });
@@ -258,7 +253,7 @@ test('"Always arrange" on the offer arranges this riff and turns auto on for the
     await enter($, w, RIFF);
     expect(w.options[0]).toEqual(['Arrange it', 'Send as is', '↻ Always arrange']);
     expect(w.box.text).toBe(ARRANGED);
-    await enter($, w, ARRANGED); // the reviewed prompt goes through
+    await enter($, w, ARRANGED);
     w.asked.length = 0;
     await enter($, w, RIFF);
     expect(w.asked.some(q => q.includes('riff'))).toBe(false);

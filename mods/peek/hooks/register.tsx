@@ -6,15 +6,11 @@ import { DEFAULT_SETTINGS, EDITORS, EDITOR_IDS, asSettings, parseCommand } from 
 
 const COMMAND = 'peek'
 const STORE_KEY = 'settings'
-// The branch symbol: one column wide, drawn gray with the rest of the row, in any font.
 export const ICON = '⎇'
 
-// What the row shows. Bump the shape tag when Worktree's fields change.
 const current = atom({ plugin: 'peek', key: 'worktree' } as const, null, { shape: 'worktree-3' })
-// The person's choices, kept across sessions in $.store and mirrored here for drawing.
 const settings = atom({ plugin: 'peek', key: 'settings' } as const, DEFAULT_SETTINGS, { shape: 'settings-1' })
 
-// Tools that can change files, or start an agent that might.
 const WATCHED_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit', 'Bash', 'Agent'])
 const REFRESH_MS = 5000
 const AT_WORK = new Set(['pending', 'running', 'waiting'])
@@ -31,12 +27,10 @@ function same(a: Worktree | null, b: Worktree | null): boolean {
   )
 }
 
-/** A path with forward slashes and no trailing one, so Windows and POSIX paths compare alike. */
 function normalize(path: string): string {
   return path.replace(/\\/g, '/').replace(/\/+$/, '')
 }
 
-/** The last part of a path: the worktree's folder name. */
 export function baseName(path: string): string {
   return normalize(path).split('/').filter(Boolean).pop() ?? path
 }
@@ -45,15 +39,9 @@ export function isInside(dir: string, root: string): boolean {
   const d = normalize(dir)
   const r = normalize(root)
   if (d !== r && !d.startsWith(`${r}/`)) return false
-  // An agent in a worktree of its own nested under this one isn't working here.
   return !d.startsWith(`${r}/.claude/worktrees/`)
 }
 
-/**
- * What to compare against: the main branch's upstream (worktrees start from the
- * remote's copy), else origin's copy, else the local branch. (The working copy's
- * `remote` is the remote's URL, not its name, so it can't build a ref.)
- */
 async function mainRef($: EngineInterface, root: string, mainBranch: string): Promise<string | null> {
   const refs = [`${mainBranch}@{upstream}`, `refs/remotes/origin/${mainBranch}`, mainBranch]
   for (const ref of refs) {
@@ -90,7 +78,6 @@ async function agentsInside($: EngineInterface, root: string): Promise<number> {
 async function look($: EngineInterface): Promise<Worktree | null> {
   const cwd = await $.session.cwd()
   const copy = await $.vcs.detect({ path: cwd }).catch(() => null)
-  // A linked worktree has its main checkout somewhere else.
   if (!copy || !copy.mainRoot || copy.mainRoot === copy.root) return null
 
   const [status, ahead, agents] = await Promise.all([
@@ -110,13 +97,6 @@ async function look($: EngineInterface): Promise<Worktree | null> {
   }
 }
 
-/**
- * One conversation's watch on its worktree. Several conversations can be open in
- * one process, sharing this module, so each keeps its own timer and
- * one-refresh-at-a-time flags. Refreshes run only from the main loop (session.start,
- * its timer, main-loop tool calls and turns), whose `session.cwd()` is the
- * session's directory, never a subagent's.
- */
 type Watch = {
   isRefreshing: boolean
   isAskedAgain: boolean
@@ -129,11 +109,6 @@ async function watchOf($: EngineInterface): Promise<Watch | undefined> {
   return watches.get(await $.session.id().catch(() => ''))
 }
 
-/**
- * Rereads the worktree and stores what changed. Never throws. One refresh at a
- * time per conversation: a request that comes in meanwhile runs once after it,
- * so a slower, older look can never land after a newer one.
- */
 async function refresh($: EngineInterface, watch: Watch): Promise<void> {
   if (watch.isRefreshing) {
     watch.isAskedAgain = true
@@ -144,11 +119,9 @@ async function refresh($: EngineInterface, watch: Watch): Promise<void> {
     do {
       watch.isAskedAgain = false
       const seen = await look($)
-      // Only write when something moved, so the prompt doesn't redraw every tick.
       if (!same(await read($, current), seen)) await update($, current, () => seen)
     } while (watch.isAskedAgain)
   } catch {
-    // Leave the row as it was; the next refresh tries again.
   } finally {
     watch.isRefreshing = false
   }
@@ -160,7 +133,6 @@ async function openInEditor($: EngineInterface, root: string): Promise<void> {
   const viaCli = await $.process.run([...editor.cli, root]).catch(() => null)
   if (viaCli?.exitCode === 0) return
 
-  // The editor's command isn't on PATH: fall back to macOS's open.
   const viaOpen = await $.process.run(['open', '-a', editor.app, root]).catch(() => null)
   if (viaOpen?.exitCode === 0) return
 
@@ -176,10 +148,8 @@ function count(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`
 }
 
-/** One fact about the worktree, as the row shows it and as hovering spells it out. */
 export type Detail = { short: string; full: string }
 
-/** The parts after the name, e.g. { short: "3 files", full: "3 changed files" }, { short: "2 ahead", ... }. */
 export function details(worktree: Worktree): Detail[] {
   const parts: Detail[] = []
   if (worktree.changed !== null) {
@@ -201,31 +171,21 @@ export function details(worktree: Worktree): Detail[] {
   return parts
 }
 
-/** { short: "2 agents", full: "2 agents here" }, or null when none are at work. */
 export function agentsText(worktree: Worktree): Detail | null {
   if (!worktree.agents) return null
   const short = count(worktree.agents, 'agent', 'agents')
   return { short, full: `${short} here` }
 }
 
-/** The whole sentence hovering reveals, e.g. "3 changed files · 2 commits ahead of main · 1 agent here". */
 export function sentence(worktree: Worktree): string {
   const agents = agentsText(worktree)
   return [...details(worktree), ...(agents ? [agents] : [])].map(d => d.full).join(' · ')
 }
 
-// The hover group the short details light up, revealing the sentence.
 const HOVER_SCOPE = 'peek-details'
-// The gap between the button and the sentence.
 const HINT_GAP = '   '
-// Below this much room the sentence isn't worth drawing.
 const MIN_HINT = 12
 
-/**
- * About how many columns the row takes as it rests: the title, the short details,
- * the agents part ("· ● 2 agents"), a space, and the button as the terminal frames
- * it ("[ label ]"). An estimate: it errs wide, so the sentence errs short.
- */
 export function estimatedWidth(row: {
   title: string
   shortText: string
@@ -236,7 +196,6 @@ export function estimatedWidth(row: {
   return row.title.length + row.shortText.length + agents + 1 + row.buttonLabel.length + 4
 }
 
-/** The hover text that fits in `room` columns: the gap and sentence, cut with … when needed, or null. */
 export function fitSentence(full: string, room: number): string | null {
   const whole = `${HINT_GAP}${full}`
   if (whole.length <= room) return whole
@@ -255,14 +214,11 @@ export const register: Register = on => {
     const saved = asSettings(await $.store.get(STORE_KEY).catch(() => null))
     await update($, settings, () => saved)
 
-    // One watch per conversation, replaced (old timer stopped) when session.start
-    // runs again for it: a reload or a resume.
     const id = await $.session.id().catch(() => '')
     watches.get(id)?.stopTimer()
     const watch: Watch = { isRefreshing: false, isAskedAgain: false, stopTimer: () => undefined }
     watches.set(id, watch)
     await refresh($, watch)
-    // Catches what happens outside Claude's tool calls: edits in your editor, commits, agents finishing.
     const timer = $.clock.every(REFRESH_MS, () => void refresh($, watch))
     watch.stopTimer = () => timer.cancel()
     return started
@@ -275,10 +231,6 @@ export const register: Register = on => {
     return next(e)
   })
 
-  // Never get in the way of a tool call: its result goes back at once and the
-  // row catches up in the background. The .catch hands back the settled result
-  // (it doesn't run the tool again) should anything here throw. A subagent's
-  // calls are left to the timer: its hooks see its own directory, not the session's.
   on('tool.call', async ($, e, next) => {
     const result = await next(e)
     if (!e.agentId && WATCHED_TOOLS.has(e.tool)) {
@@ -330,8 +282,6 @@ export const register: Register = on => {
     const agents = agentsText(worktree)
     const full = sentence(worktree)
 
-    // The pulse runs in the terminal itself; surfaces without Client (VS Code,
-    // mobile) get the same words, still.
     const agentsPart = !agents ? null : 'Client' in elements ? (
       <elements.Client key="agents" module="./pulse.tsx" props={{ text: agents.short }} />
     ) : (
@@ -348,17 +298,13 @@ export const register: Register = on => {
       agents: agents?.short ?? null,
       buttonLabel: label,
     })
-    // The band is bodyColumns wide and clips what goes past it: the sentence gets
-    // what room is left after the row, cut short with … when it needs more.
     const hint = fitSentence(full, e.props.bodyColumns - rowWidth)
 
     return (
       <Box flexDirection="row">
-        {/* Sized to what it holds, so the sentence can sit just past its right edge. */}
         <Box flexDirection="row">
           <Text dimColor>{title}</Text>
           {hasDetails ? (
-            // Hovering the short details lights the group and reveals the sentence.
             <Box flexDirection="row" hover={{ scope: HOVER_SCOPE }}>
               <Text dimColor hover={{ scope: HOVER_SCOPE, dimColor: false }}>
                 {shortText}
@@ -368,7 +314,6 @@ export const register: Register = on => {
             </Box>
           ) : null}
           <Text> </Text>
-          {/* Gray at rest, full strength under the pointer: a secondary control. */}
           <Button
             key="open"
             label={label}
@@ -377,7 +322,6 @@ export const register: Register = on => {
             onPress={() => openInEditor($, worktree.root)}
           />
           {hasDetails && hint ? (
-            // Out of the flow, just past the button: showing it moves nothing.
             <Box
               position="absolute"
               right={-hint.length}
