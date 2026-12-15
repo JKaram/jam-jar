@@ -1,0 +1,9 @@
+{
+  "name": "terse-tam",
+  "person": "Tam",
+  "keepSamples": false,
+  "channels": [
+    "slack",
+    "email"
+  ]
+}

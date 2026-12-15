@@ -1,0 +1,9 @@
+{
+  "name": "formal-fran",
+  "person": "Fran",
+  "keepSamples": true,
+  "channels": [
+    "slack",
+    "email"
+  ]
+}
