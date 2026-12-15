@@ -9,7 +9,9 @@ import { commands as measureCmd } from './commands/measure.mjs'
 import { commands as evidenceCmd } from './commands/evidence.mjs'
 import { commands as compileCheckCmd } from './commands/compile-check.mjs'
 
-const MODULES = [intake, leftovers, splitCmd, measureCmd, evidenceCmd, compileCheckCmd]
+import { commands as compareCmd } from './commands/compare.mjs'
+
+const MODULES = [intake, leftovers, splitCmd, measureCmd, evidenceCmd, compileCheckCmd, compareCmd]
 const commands = Object.assign({}, ...MODULES)
 
 function parseArgs(argv) {
