@@ -39,11 +39,22 @@ function lineForm(lines, index) {
   return form && form.split(' ').length <= TOP ? form : NONE
 }
 
-// In "Thanks,\n[NAME]" the last line is the signature; the sign-off is the short line before it
-// that ends with a comma. Otherwise the sign-off is the last line.
+// A signature line: only placeholders ("[NAME]"), or 1-2 capitalised words or an initial ("Tam",
+// "Tam Smith", "J."), optionally after a dash. Capitalised sign-off words ("Cheers") are not names.
+const SIGNOFF_WORDS = new Set(['thanks', 'thank you', 'thx', 'ta', 'cheers', 'best', 'regards', 'kind regards',
+  'best regards', 'best wishes', 'warm regards', 'warmly', 'sincerely', 'yours', 'love', 'ty'])
+const NAME_LINE = /^\p{Lu}[\p{L}'-]*\.?(?: \p{Lu}[\p{L}'-]*\.?)?$/u
+function isNameLine(line) {
+  const rest = line.replace(PLACEHOLDER, ' ').replace(/^[\s\-–—~]+/, '').replace(/\s+/g, ' ').trim()
+  if (!rest) return new RegExp(PLACEHOLDER.source).test(line)
+  return NAME_LINE.test(rest) && !SIGNOFF_WORDS.has(rest.toLowerCase().replace(/[.!]$/, ''))
+}
+
+// When the last line is a signature ("Thanks!\n[NAME]"), the sign-off is the line above it,
+// whatever it ends with. Otherwise the sign-off is the last line.
 function signoffIndex(lines) {
   const last = lines.length - 1
-  return last >= 2 && lines[last - 1].endsWith(',') && lines[last].split(/\s+/).length <= TOP ? last - 1 : last
+  return last >= 1 && isNameLine(lines[last]) ? last - 1 : last
 }
 
 function topForms(forms, n) {

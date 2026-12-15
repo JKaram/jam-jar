@@ -56,3 +56,8 @@ test('checks the context header as well as the body', () => {
   assert.deepEqual(out.missing, [])
   assert.deepEqual(out.flags['001'].map((f) => f.match), ['Dana'])
 })
+
+test('a ticket ref scrubbed to #[NUMBER] is clean', () => {
+  const raw = 'see #412 for the fix, and the auth pr (#418) before Friday'
+  assert.deepEqual(leftovers(raw, 'see #[NUMBER] for the fix, and the auth pr (#[NUMBER]) before Friday'), [])
+})

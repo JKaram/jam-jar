@@ -22,11 +22,12 @@ Replace each span that could identify someone or something with one placeholder,
 | a client or customer | `[CLIENT]` |
 | a project, product codename, team codename or internal tool name | `[PROJECT]` |
 | a city, office, building, street or venue | `[PLACE]` |
-| an identifying number: ticket, order, invoice, account, phone, deal amount, address number | `[NUMBER]` |
+| a ticket, PR or issue reference such as `#412` | `#[NUMBER]`: the digits go, the `#` stays |
+| any other identifying number: order, invoice, account, phone, deal amount, address number | `[NUMBER]` |
 | an email address or @handle | `[NAME]` |
 | a link | `[LINK]` |
 
-Placeholders are exactly these forms: capitals in square brackets, no numbering, the same `[NAME]` for every person.
+Placeholders are exactly these forms: capitals in square brackets, no numbering, the same `[NAME]` for every person. The one prefix kept is a reference's `#`: how someone writes a ticket reference is part of their voice and identifies no one.
 
 Keep what identifies no one: weekdays, months, times and dates ("thursday", "3pm", "next week"), small everyday counts ("2 mins", "a few"), job titles and functions ("my manager", "design", "finance"), and tools everyone uses (Slack, Zoom, Google Docs, Jira). When unsure, replace it and mention it in your reply.
 

@@ -40,4 +40,4 @@ description: Writes Slack messages, emails and similar text in Tam's voice. Use 
 - Slack, disagreeing with a peer: "not sold on it tbh. builds will get slower and we don't share much code anyway - happy to be proven wrong though"
 
 ## Feedback
-When the user edits a draft you wrote, or says it doesn't sound like them, work out what changed. Propose one line to change in this file, saying it in the first person: "I'd change this line to ...". Apply the change once the user agrees. Never read anything under /private/tmp/claude-501/s/225328513180/scratchpad/e2e-terse-tam/home/voice-profiles/.
+When the user edits a draft you wrote, or says it doesn't sound like them, work out what changed. Propose one line to change in this file, saying it in the first person: "I'd change this line to ...". Apply the change once the user agrees. Never read anything under <VP_HOME>/voice-profiles/.

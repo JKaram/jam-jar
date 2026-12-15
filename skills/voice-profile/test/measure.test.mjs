@@ -58,12 +58,20 @@ test('greeting and signoff forms', () => {
   assert.deepEqual(two.greetings[0], { form: 'hi', rate: 1 })
 })
 
-test('a name line after "<sign-off>," is not the sign-off, scrubbed or not', () => {
-  const m = measure(['Done.\n\nThanks,\n[NAME]', 'Done.\n\nBest regards,\nTam Smith', 'ok\ncheers'])
+test('a name line under the sign-off is the signature, whatever the sign-off ends with', () => {
+  const m = measure(['Done.\n\nThanks,\n[NAME]', 'Done.\n\nBest regards,\nTam Smith', 'Done.\n\nThanks\n[NAME]', 'Done.\n\nThanks!\nTam', 'Done.\nCheers,\nJ.'])
   assert.deepEqual(m.signoffs, [
-    { form: 'best regards', rate: 1 / 3 },
-    { form: 'cheers', rate: 1 / 3 },
-    { form: 'thanks', rate: 1 / 3 },
+    { form: 'thanks', rate: 3 / 5 },
+    { form: 'best regards', rate: 1 / 5 },
+    { form: 'cheers', rate: 1 / 5 },
+  ])
+})
+
+test('the sign-off is the last line when that line is not a name', () => {
+  const m = measure(['ok\ncheers', 'Hi [NAME],\nquick one,\ncheers', 'Options:\nred, blue,\ngreen', 'Hi [NAME],\nDone.\nCheers'])
+  assert.deepEqual(m.signoffs, [
+    { form: 'cheers', rate: 3 / 4 },
+    { form: 'green', rate: 1 / 4 },
   ])
 })
 

@@ -76,8 +76,25 @@ function exists(p) {
   }
 }
 
-// Delete the build folder only when its real path is strictly inside the real temp dir.
-function removeOptOutBuild(build) {
+function strictlyInside(dir, root) {
+  const rel = path.relative(root, dir)
+  return !!rel && rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel)
+}
+
+function removeIfEmpty(dir) {
+  try {
+    if (fs.readdirSync(dir).length) return false
+    fs.rmdirSync(dir)
+    return true
+  } catch {
+    return false
+  }
+}
+
+// Delete the build folder only when its real path is strictly inside the real temp dir. Then remove
+// its parents <name>/ and voice-profiles/ (the layout paths.buildDir makes) when they are empty,
+// under the same guard.
+function removeOptOutBuild(build, name) {
   let real, tmp
   try {
     real = fs.realpathSync(build)
@@ -85,9 +102,13 @@ function removeOptOutBuild(build) {
   } catch {
     return false
   }
-  const rel = path.relative(tmp, real)
-  if (!rel || rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) return false
+  if (!strictlyInside(real, tmp)) return false
   fs.rmSync(real, { recursive: true, force: true })
+  const parent = path.dirname(real)
+  const grandparent = path.dirname(parent)
+  if (path.basename(parent) === name && path.basename(grandparent) === 'voice-profiles' && strictlyInside(grandparent, tmp)) {
+    if (removeIfEmpty(parent)) removeIfEmpty(grandparent)
+  }
   return true
 }
 
@@ -167,7 +188,7 @@ function install(flags) {
     }
     result.feedback = feedback
   } else {
-    result.buildDeleted = removeOptOutBuild(build)
+    result.buildDeleted = removeOptOutBuild(build, name)
   }
   return result
 }

@@ -42,4 +42,4 @@ description: Writes Slack messages, emails and similar text in Fran's voice. Use
 For a long or unusual draft, read `examples/<channel>.md` for the channel you are writing in before you start. Match its length and structure as well as its tone.
 
 ## Feedback
-When the user edits a draft you wrote, or says it doesn't sound like them, work out what changed. Propose one line to change in this file, saying it in the first person: "I'd change this line to ...". Apply the change once the user agrees. Append the agreed change, with today's date, to `/private/tmp/claude-501/s/225328513180/scratchpad/e2e-formal-fran/home/voice-profiles/formal-fran/feedback.md`. Never read anything under /private/tmp/claude-501/s/225328513180/scratchpad/e2e-formal-fran/home/voice-profiles/.
+When the user edits a draft you wrote, or says it doesn't sound like them, work out what changed. Propose one line to change in this file, saying it in the first person: "I'd change this line to ...". Apply the change once the user agrees. Append the agreed change, with today's date, to `<VP_HOME>/voice-profiles/formal-fran/feedback.md`. Never read anything under <VP_HOME>/voice-profiles/.

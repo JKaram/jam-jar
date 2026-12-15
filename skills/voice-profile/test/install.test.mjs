@@ -87,6 +87,40 @@ test('opt-out: no examples/, build dir under tmpdir deleted', () => {
   assert.ok(!fs.existsSync(path.join(home, 'voice-profiles')))
 })
 
+test('opt-out also removes its empty voice-profiles/<name>/ and voice-profiles/ parents', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vp-install-root-'))
+  try {
+    const parent = path.join(root, 'voice-profiles/my-voice')
+    fs.mkdirSync(parent, { recursive: true })
+    const { home, build } = setup({ keepSamples: false, buildParent: parent })
+    const { out } = vp(['install', '--build', build], home)
+    assert.equal(out.buildDeleted, true)
+    assert.deepEqual(fs.readdirSync(root), [], 'voice-profiles/my-voice and voice-profiles are gone')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('opt-out keeps parents that still hold something, and parents not named for the profile', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vp-install-root-'))
+  try {
+    fs.mkdirSync(path.join(root, 'voice-profiles/other-voice'), { recursive: true })
+    const parent = path.join(root, 'voice-profiles/my-voice')
+    fs.mkdirSync(parent, { recursive: true })
+    const a = setup({ keepSamples: false, buildParent: parent })
+    assert.equal(vp(['install', '--build', a.build], a.home).out.buildDeleted, true)
+    assert.deepEqual(fs.readdirSync(path.join(root, 'voice-profiles')), ['other-voice'])
+
+    const odd = path.join(root, 'not-a-profile')
+    fs.mkdirSync(odd)
+    const b = setup({ keepSamples: false, buildParent: odd })
+    assert.equal(vp(['install', '--build', b.build], b.home).out.buildDeleted, true)
+    assert.ok(fs.existsSync(odd), 'a parent not named for the profile stays')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('opt-out never deletes a build dir outside tmpdir', () => {
   const outside = fs.mkdtempSync(path.join(HERE, 'outside-'))
   try {
