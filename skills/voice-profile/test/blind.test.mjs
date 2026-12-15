@@ -109,3 +109,42 @@ test('errors if a test sample has no draft', () => {
   assert.deepEqual(out.errors, ['no draft for test message s2'])
   assert.ok(!fs.existsSync(path.join(build, 'pairs.json')))
 })
+
+test('with an odd count, the extra real message lands in A for some seeds and B for others', () => {
+  const extra = new Set()
+  for (let seed = 1; seed <= 30; seed++) {
+    const build = setup(5)
+    vp('blind-pairs', '--build', build, '--seed', String(seed))
+    const a = readPairs(build).filter((p) => p.real === 'A').length
+    assert.ok(a === 2 || a === 3, `seed ${seed}: ${a} in A`)
+    extra.add(a === 3 ? 'A' : 'B')
+  }
+  assert.deepEqual([...extra].sort(), ['A', 'B'])
+})
+
+test('CRLF bodies are shown with LF line ends', () => {
+  const build = setup(2)
+  fs.writeFileSync(path.join(build, 'test', 's1.md'), '---\r\nchannel: slack\r\n---\r\nline one\r\nline two\r\n')
+  fs.writeFileSync(path.join(build, 'runs/blind/drafts', 's1.md'), 'draft one\r\ndraft two\r\n')
+  const { out, stdout } = vp('blind-pairs', '--build', build)
+  const i = readPairs(build).findIndex((p) => p.sample === 's1')
+  assert.deepEqual([out.pairs[i].A, out.pairs[i].B].sort(), ['draft one\ndraft two', 'line one\nline two'])
+  assert.doesNotMatch(stdout, /\\r/)
+})
+
+test("the person's name in a draft becomes [NAME], whole word and case-sensitive", () => {
+  const build = setup(1)
+  fs.writeFileSync(path.join(build, 'options.json'), JSON.stringify({ name: 'my-voice', person: 'Tam' }))
+  fs.writeFileSync(path.join(build, 'runs/blind/drafts', 's1.md'), 'on it\nThanks,\nTam\nTammy and tam stay\n')
+  const { out } = vp('blind-pairs', '--build', build)
+  const draft = readPairs(build)[0].real === 'A' ? out.pairs[0].B : out.pairs[0].A
+  assert.equal(draft, 'on it\nThanks,\n[NAME]\nTammy and tam stay')
+})
+
+test('without options.json the draft is left as it is', () => {
+  const build = setup(1)
+  fs.writeFileSync(path.join(build, 'runs/blind/drafts', 's1.md'), 'Thanks,\nTam\n')
+  const { status, out } = vp('blind-pairs', '--build', build)
+  assert.equal(status, 0)
+  assert.ok([out.pairs[0].A, out.pairs[0].B].includes('Thanks,\nTam'))
+})

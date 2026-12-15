@@ -87,3 +87,14 @@ test('a draft with frontmatter is measured by its body', () => {
   assert.equal(status, 0)
   assert.equal(out.flaggedCount, 0)
 })
+
+test("the person's name in a draft is measured as [NAME]", () => {
+  const build = setup(
+    [['a', 'email', 'Done.\nThanks,\n[NAME]'], ['b', 'email', 'Sent.\nThanks,\n[NAME]']],
+    [['a', 'Done.\nThanks,\nTam'], ['b', 'Sent.\nThanks,\nTam']],
+  )
+  fs.writeFileSync(path.join(build, 'options.json'), JSON.stringify({ name: 'my-voice', person: 'Tam' }))
+  const { status, out } = vp(build)
+  assert.equal(status, 0)
+  assert.equal(out.flaggedCount, 0)
+})

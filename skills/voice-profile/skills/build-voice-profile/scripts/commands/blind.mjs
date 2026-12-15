@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parseSample } from '../lib/frontmatter.mjs'
 import { mulberry32, shuffle } from '../lib/rng.mjs'
+import { readPerson } from '../lib/paths.mjs'
+import { maskName } from '../lib/text.mjs'
 
 const ANSWERS = ['A', 'B', 'cant-tell']
 const listMd = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort()
@@ -47,9 +49,10 @@ function blindPairs({ build, seed }) {
   if (!fs.existsSync(testDir)) return { ok: false, errors: [`no test messages at ${testDir}; run split first`] }
   if (!fs.existsSync(draftDir)) return { ok: false, errors: [`no drafts at ${draftDir}`] }
 
-  const read = (dir, f) => parseSample(fs.readFileSync(path.join(dir, f), 'utf8'))
+  const read = (dir, f) => parseSample(fs.readFileSync(path.join(dir, f), 'utf8').replace(/\r\n?/g, '\n'))
+  const person = readPerson(build)
   const real = listMd(testDir).map((f) => ({ id: path.basename(f, '.md'), ...read(testDir, f) }))
-  const drafts = new Map(listMd(draftDir).map((f) => [path.basename(f, '.md'), read(draftDir, f).body]))
+  const drafts = new Map(listMd(draftDir).map((f) => [path.basename(f, '.md'), maskName(read(draftDir, f).body, person)]))
   const realIds = new Set(real.map((r) => r.id))
   const errors = [
     ...real.filter((r) => !drafts.has(r.id)).map((r) => `no draft for test message ${r.id}`),
@@ -62,8 +65,12 @@ function blindPairs({ build, seed }) {
   if (!Number.isInteger(seedNumber)) return { ok: false, errors: ['--seed must be an integer'] }
   const rand = mulberry32(seedNumber)
   const ordered = shuffle(real, rand)
-  // Half the real messages go in slot A, half in B, in seeded random order.
-  const sides = shuffle(ordered.map((_, i) => (i % 2 ? 'B' : 'A')), rand)
+  // Half the real messages go in slot A, half in B, in seeded random order; with an odd count
+  // the extra one goes to A or B by coin flip, so neither slot is favoured.
+  const half = Math.floor(ordered.length / 2)
+  const balanced = [...Array(half).fill('A'), ...Array(half).fill('B')]
+  if (ordered.length % 2) balanced.push(rand() < 0.5 ? 'A' : 'B')
+  const sides = shuffle(balanced, rand)
 
   const pairs = ordered.map((r, i) => ({ sample: r.id, real: sides[i] }))
   fs.writeFileSync(path.join(build, 'pairs.json'), JSON.stringify(pairs, null, 2) + '\n')

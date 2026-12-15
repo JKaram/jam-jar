@@ -1,5 +1,15 @@
+import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+
+// The person's first name from <build>/options.json, or undefined when it can't be read.
+export function readPerson(build) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(build, 'options.json'), 'utf8')).person
+  } catch {
+    return undefined
+  }
+}
 
 export const paths = {
   home() {

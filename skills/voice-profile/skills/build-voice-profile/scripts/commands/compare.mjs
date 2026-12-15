@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parseSample } from '../lib/frontmatter.mjs'
 import { measure } from './measure.mjs'
+import { readPerson } from '../lib/paths.mjs'
+import { maskName } from '../lib/text.mjs'
 
 const RATE_GAP = 0.25
 const REL_GAP = 0.3
@@ -42,7 +44,8 @@ function run({ build, run: n }) {
 
   const read = (dir, f) => parseSample(fs.readFileSync(path.join(dir, f), 'utf8'))
   const dev = listMd(devDir).map((f) => ({ id: path.basename(f, '.md'), ...read(devDir, f) }))
-  const drafts = new Map(listMd(draftDir).map((f) => [path.basename(f, '.md'), read(draftDir, f).body]))
+  const person = readPerson(build)
+  const drafts = new Map(listMd(draftDir).map((f) => [path.basename(f, '.md'), maskName(read(draftDir, f).body, person)]))
   const devIds = new Set(dev.map((d) => d.id))
 
   const errors = [
