@@ -6,9 +6,8 @@ import { DEFAULT_SETTINGS, EDITORS, EDITOR_IDS, asSettings, parseCommand } from 
 
 const COMMAND = 'peek'
 const STORE_KEY = 'settings'
-// Eyes, for peek. An emoji draws in any terminal font, two columns wide.
-// (Not the single eye 👁️: it needs a variation selector, and terminals often get its width wrong.)
-export const ICON = '👀'
+// The branch symbol: one column wide, drawn gray with the rest of the row, in any font.
+export const ICON = '⎇'
 
 // What the row shows. Bump the shape tag when Worktree's fields change.
 const current = atom({ plugin: 'peek', key: 'worktree' } as const, null, { shape: 'worktree-3' })
@@ -152,25 +151,46 @@ function count(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`
 }
 
-/** The parts after the name, e.g. ["3 changed files", "2 commits ahead of main"]. */
-export function details(worktree: Worktree): string[] {
-  const parts: string[] = []
+/** One fact about the worktree, as the row shows it and as hovering spells it out. */
+export type Detail = { short: string; full: string }
+
+/** The parts after the name, e.g. { short: "3 files", full: "3 changed files" }, { short: "2 ahead", ... }. */
+export function details(worktree: Worktree): Detail[] {
+  const parts: Detail[] = []
   if (worktree.changed !== null) {
     parts.push(
-      worktree.changed === 0 ? 'no changed files' : count(worktree.changed, 'changed file', 'changed files'),
+      worktree.changed === 0
+        ? { short: 'no changes', full: 'no changed files' }
+        : {
+            short: count(worktree.changed, 'file', 'files'),
+            full: count(worktree.changed, 'changed file', 'changed files'),
+          },
     )
   }
   if (worktree.ahead) {
-    parts.push(`${count(worktree.ahead, 'commit', 'commits')} ahead of ${worktree.mainBranch ?? 'main'}`)
+    parts.push({
+      short: `${worktree.ahead} ahead`,
+      full: `${count(worktree.ahead, 'commit', 'commits')} ahead of ${worktree.mainBranch ?? 'main'}`,
+    })
   }
   return parts
 }
 
-/** "1 agent here", "2 agents here", or null when none are at work. */
-export function agentsText(worktree: Worktree): string | null {
+/** { short: "2 agents", full: "2 agents here" }, or null when none are at work. */
+export function agentsText(worktree: Worktree): Detail | null {
   if (!worktree.agents) return null
-  return worktree.agents === 1 ? '1 agent here' : `${worktree.agents} agents here`
+  const short = count(worktree.agents, 'agent', 'agents')
+  return { short, full: `${short} here` }
 }
+
+/** The whole sentence hovering reveals, e.g. "3 changed files · 2 commits ahead of main · 1 agent here". */
+export function sentence(worktree: Worktree): string {
+  const agents = agentsText(worktree)
+  return [...details(worktree), ...(agents ? [agents] : [])].map(d => d.full).join(' · ')
+}
+
+// The hover group the short details light up, revealing the sentence.
+const HOVER_SCOPE = 'peek-details'
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
@@ -237,33 +257,60 @@ export const register: Register = on => {
     const editor = EDITORS[(await read($, settings)).editor]
     const parts = details(worktree)
     const agents = agentsText(worktree)
+    const full = sentence(worktree)
 
     // The pulse runs in the terminal itself; surfaces without Client (VS Code,
     // mobile) get the same words, still.
     const agentsPart = !agents ? null : 'Client' in elements ? (
-      <elements.Client key="agents" module="./pulse.tsx" props={{ text: agents }} />
+      <elements.Client key="agents" module="./pulse.tsx" props={{ text: agents.short }} />
     ) : (
-      <Text color="claude">● {agents}</Text>
+      <Text color="claude">● {agents.short}</Text>
     )
+    const hasDetails = parts.length > 0 || agentsPart !== null
 
     return (
       <Box flexDirection="row">
-        <Text dimColor>
-          {ICON} {worktree.name}
-          {worktree.branch ? ` (${worktree.branch})` : ''}
-        </Text>
-        <Text dimColor>{parts.length ? ` · ${parts.join(' · ')}` : ''}</Text>
-        {agentsPart ? <Text dimColor> · </Text> : null}
-        {agentsPart}
-        <Text> </Text>
-        {/* Gray at rest, full strength under the pointer: a secondary control. */}
-        <Button
-          key="open"
-          label={`Open in ${editor.name}`}
-          variant="secondary"
-          dimColor
-          onPress={() => openInEditor($, worktree.root)}
-        />
+        {/* Sized to what it holds, so the sentence can sit just past its right edge. */}
+        <Box flexDirection="row">
+          <Text dimColor>
+            {ICON} {worktree.name}
+            {worktree.branch ? ` (${worktree.branch})` : ''}
+          </Text>
+          {hasDetails ? (
+            // Hovering the short details lights the group and reveals the sentence.
+            <Box flexDirection="row" hover={{ scope: HOVER_SCOPE }}>
+              <Text dimColor hover={{ scope: HOVER_SCOPE, dimColor: false }}>
+                {parts.length ? ` · ${parts.map(p => p.short).join(' · ')}` : ''}
+              </Text>
+              {agentsPart ? <Text dimColor> · </Text> : null}
+              {agentsPart}
+            </Box>
+          ) : null}
+          <Text> </Text>
+          {/* Gray at rest, full strength under the pointer: a secondary control. */}
+          <Button
+            key="open"
+            label={`Open in ${editor.name}`}
+            variant="secondary"
+            dimColor
+            onPress={() => openInEditor($, worktree.root)}
+          />
+          {hasDetails ? (
+            // Out of the flow, just past the button: showing it moves nothing.
+            <Box
+              position="absolute"
+              right={-(full.length + 3)}
+              width={full.length + 3}
+              display="none"
+              hover={{ scope: HOVER_SCOPE, display: 'flex' }}
+            >
+              <Text dimColor italic>
+                {'   '}
+                {full}
+              </Text>
+            </Box>
+          ) : null}
+        </Box>
       </Box>
     )
   })

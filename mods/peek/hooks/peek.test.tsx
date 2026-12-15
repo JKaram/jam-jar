@@ -101,14 +101,22 @@ function world(
   return { state, clock }
 }
 
-/** The row's own words, and what its pulse draws (empty when there's no pulse). */
-async function row($: Engine): Promise<{ text: string; pulse: string }> {
+/**
+ * The row's own words as it rests, the sentence hovering reveals (it's drawn hidden,
+ * after three spaces), and what its pulse draws (empty when there's no pulse).
+ */
+async function row($: Engine): Promise<{ text: string; sentence: string; pulse: string }> {
   const ui = await $.ui.mount(ABOVE_PROMPT)
-  const texts = await ui.findAll({ type: 'Text' })
+  const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
   const hasPulse = (await ui.findAll({ type: 'Client', key: 'agents' })).length > 0
   const pulse = hasPulse ? await ui.findAll({ type: 'Text', in: 'agents' }) : []
   await ui.unmount()
-  return { text: texts.map(t => t.text).join(''), pulse: pulse.map(t => t.text).join('') }
+  const isSentence = (t: string) => t.startsWith('   ') && t.trim() !== ''
+  return {
+    text: texts.filter(t => !isSentence(t)).join(''),
+    sentence: texts.filter(isSentence).join('').trim(),
+    pulse: pulse.map(t => t.text).join(''),
+  }
 }
 
 async function rowText($: Engine): Promise<string> {
@@ -131,9 +139,10 @@ test('a worktree shows its changes, commits ahead and agents at work', async ($,
   })
   await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
 
-  const { text, pulse } = await row($)
-  expect(text).toBe('👀 feature (worktree-feature) · 3 changed files · 2 commits ahead of main ·  ')
-  expect(pulse).toContain('2 agents here')
+  const { text, sentence, pulse } = await row($)
+  expect(text).toBe('⎇ feature (worktree-feature) · 3 files · 2 ahead ·  ')
+  expect(pulse).toContain('2 agents')
+  expect(sentence).toBe('3 changed files · 2 commits ahead of main · 2 agents here')
 })
 
 test('the agents dot pulses, and holds still when motion is reduced', async ($, on) => {
@@ -161,21 +170,25 @@ test('a clean worktree level with main says only that', async ($, on) => {
   world(on)
   await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
 
-  expect(await rowText($)).toBe('👀 feature (worktree-feature) · no changed files ')
+  const { text, sentence } = await row($)
+  expect(text).toBe('⎇ feature (worktree-feature) · no changes ')
+  expect(sentence).toBe('no changed files')
 })
 
 test('one file and one commit read in the singular', async ($, on) => {
   world(on, { changes: 1, ahead: '1' })
   await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
 
-  expect(await rowText($)).toBe('👀 feature (worktree-feature) · 1 changed file · 1 commit ahead of main ')
+  const { text, sentence } = await row($)
+  expect(text).toBe('⎇ feature (worktree-feature) · 1 file · 1 ahead ')
+  expect(sentence).toBe('1 changed file · 1 commit ahead of main')
 })
 
 test('one agent is counted in the singular', async ($, on) => {
   world(on, { agents: [{ status: 'running', cwd: ROOT }] })
   await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
 
-  expect((await row($)).pulse).toContain('1 agent here')
+  expect((await row($)).pulse).toContain('1 agent')
 })
 
 test('the main checkout draws no row', async ($, on) => {
@@ -234,35 +247,35 @@ test('when git fails the row is just the name and branch', async ($, on) => {
   world(on, { gitFails: true })
   await $.session.start(START)
 
-  expect(await rowText($)).toBe('👀 feature (worktree-feature) ')
+  expect(await rowText($)).toBe('⎇ feature (worktree-feature) ')
 })
 
 test('edits refresh the row; reads do not', async ($, on) => {
   const { state, clock } = world(on, { changes: 1 })
   on('tool.call', () => ({ result: 'ok' }))
   await $.session.start(START)
-  expect(await rowText($)).toContain('· 1 changed file ')
+  expect(await rowText($)).toContain('· 1 file ')
 
   state.changes = 4
   await $.tool.call({ tool: 'Read', file_path: '/repo/a.ts' })
   await clock.settle()
-  expect(await rowText($)).toContain('· 1 changed file ')
+  expect(await rowText($)).toContain('· 1 file ')
 
   await $.tool.call({ tool: 'Edit', file_path: '/repo/a.ts', old_string: 'a', new_string: 'b' })
   await clock.settle()
-  expect(await rowText($)).toContain('· 4 changed files')
+  expect(await rowText($)).toContain('· 4 files')
 })
 
 test('the row catches up every 5 seconds', async ($, on) => {
   const { state, clock } = world(on, { changes: 1 })
   await $.session.start(START)
-  expect(await rowText($)).toContain('· 1 changed file ')
+  expect(await rowText($)).toContain('· 1 file ')
 
   state.changes = 2
   await clock.advance(4000)
-  expect(await rowText($)).toContain('· 1 changed file ')
+  expect(await rowText($)).toContain('· 1 file ')
   await clock.advance(1000)
-  expect(await rowText($)).toContain('· 2 changed files')
+  expect(await rowText($)).toContain('· 2 files')
 })
 
 test('while a survey is up the mod draws nothing of its own', async ($, on) => {
