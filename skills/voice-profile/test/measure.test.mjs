@@ -75,7 +75,7 @@ test('the sign-off is the last line when that line is not a name', () => {
   ])
 })
 
-test('short Slack lines are never read as a signature', () => {
+test('short chat lines are never read as a signature', () => {
   const m = measure(['will do\nOK', 'yep, on it\nDone.', 'np\nThanks Tam', 'looked at it\nLGTM'])
   assert.deepEqual(m.signoffs.map((s) => s.form).sort(), ['done', 'lgtm', 'ok'])
   assert.deepEqual(measure(['np\nThanks Tam']).signoffs, [{ form: 'thanks tam', rate: 1 }])
@@ -115,15 +115,15 @@ test('empty input gives zeros', () => {
 
 test('groups omit buckets under 2 samples', () => {
   const g = measureGroups([
-    { header: { channel: 'slack', audience: 'peer' }, body: 'a b' },
-    { header: { channel: 'slack', audience: 'peer' }, body: 'a b c' },
-    { header: { channel: 'slack', audience: 'manager' }, body: 'x' },
+    { header: { channel: 'chat', audience: 'peer' }, body: 'a b' },
+    { header: { channel: 'chat', audience: 'peer' }, body: 'a b c' },
+    { header: { channel: 'chat', audience: 'manager' }, body: 'x' },
     { header: { channel: 'email' }, body: 'y' },
   ])
-  assert.deepEqual(Object.keys(g).sort(), ['all', 'slack', 'slack/peer'])
+  assert.deepEqual(Object.keys(g).sort(), ['all', 'chat', 'chat/peer'])
   assert.equal(g.all.count, 4)
-  assert.equal(g.slack.count, 3)
-  assert.equal(g['slack/peer'].count, 2)
+  assert.equal(g.chat.count, 3)
+  assert.equal(g['chat/peer'].count, 2)
 })
 
 test('missing channel and audience group as other', () => {
@@ -135,7 +135,7 @@ test('vp measure writes measures.json from the training set', () => {
   const build = fs.mkdtempSync(path.join(os.tmpdir(), 'vp-measure-'))
   fs.mkdirSync(path.join(build, 'samples'))
   for (const [id, body] of [['001', 'one two'], ['002', 'three']]) {
-    fs.writeFileSync(path.join(build, 'samples', `${id}.md`), `---\nchannel: slack\naudience: peer\n---\n${body}`)
+    fs.writeFileSync(path.join(build, 'samples', `${id}.md`), `---\nchannel: chat\naudience: peer\n---\n${body}`)
   }
   const r = spawnSync('node', [VP, 'measure', '--build', build], { encoding: 'utf8' })
   assert.equal(r.status, 0)

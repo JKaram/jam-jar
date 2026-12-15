@@ -26,7 +26,7 @@ You find what makes one real message sound like its author rather than like a de
 
 1. **Read the header first.** From channel, audience, purpose and context alone, write `defaultVersion`: what a capable, polite AI assistant would send to say the same thing, with the same content and placeholders. Write it the way such an assistant naturally does: a greeting where it would greet, full sentences, its usual hedges, thanks and sign-off.
 2. **Then read the body** and compare it with `defaultVersion`, line by line. Each difference in *how* it's said becomes one entry. Content differences (facts, plans) are outside this job. Placeholders still show habits: "cc [NAME]" shows they copy people in by name, "see [LINK]" that they point to a link rather than explain.
-3. **Write each statement as a difference from the default**, specific enough that a drafter could follow it: "Declines in one clause with the reason, no apology", "Starts lowercase and skips the greeting on Slack", "Uses 'np' where the default writes 'No problem at all!'". A bare adjective ("direct", "friendly", "concise") describes everyone; name the observable move instead.
+3. **Write each statement as a difference from the default**, specific enough that a drafter could follow it: "Declines in one clause with the reason, no apology", "Starts lowercase and skips the greeting in chat", "Uses 'np' where the default writes 'No problem at all!'". A bare adjective ("direct", "friendly", "concise") describes everyone; name the observable move instead.
 4. **Pick the category:**
    - `voice`: tone, word choice, rhythm you'd expect anywhere they write.
    - `situation`: tied to this channel, audience or purpose ("to a manager, gives the decision before the reason").

@@ -9,7 +9,7 @@ import { leftovers } from '../skills/build-voice-profile/scripts/commands/leftov
 
 const VP = path.join(path.dirname(fileURLToPath(import.meta.url)), '../skills/build-voice-profile/scripts/vp.mjs')
 const kinds = (raw, scrubbed) => leftovers(raw, scrubbed).map((f) => `${f.kind}:${f.match}`)
-const H = (ctx) => `---\nchannel: slack\naudience: peer\npurpose: ask\ncontext: ${ctx}\n---\n`
+const H = (ctx) => `---\nchannel: chat\naudience: peer\npurpose: ask\ncontext: ${ctx}\n---\n`
 
 test('flags email, url, phone, @handle left in scrubbed text', () => {
   const s = 'mail bo@example.com or see https://example.com/x, call +1 (555) 123-4567 or ping @bobby'
@@ -58,7 +58,7 @@ test('checks the context header as well as the body', () => {
 })
 
 test('checks the purpose header too', () => {
-  const head = (purpose) => `---\nchannel: slack\naudience: peer\npurpose: ${purpose}\n---\n`
+  const head = (purpose) => `---\nchannel: chat\naudience: peer\npurpose: ${purpose}\n---\n`
   const d = setup({ '001': head('asking Dana for a review') + 'ok thanks [NAME]', '002': head('ask') + 'hello there' })
   fs.writeFileSync(path.join(d.input, '001.md'), head('asking Dana for a review') + 'ok thanks Dana')
   const out = run(d)

@@ -22,10 +22,10 @@ function setup({ keepSamples = true, name = 'my-voice', buildParent } = {}) {
   const build = path.join(buildParent ?? fs.mkdtempSync(path.join(os.tmpdir(), 'vp-install-build-')), 'build')
   fs.mkdirSync(path.join(build, 'profile/examples'), { recursive: true })
   fs.mkdirSync(path.join(build, 'scrubbed'))
-  fs.writeFileSync(path.join(build, 'options.json'), JSON.stringify({ name, keepSamples, channels: ['slack'] }))
+  fs.writeFileSync(path.join(build, 'options.json'), JSON.stringify({ name, keepSamples, channels: ['chat'] }))
   fs.writeFileSync(path.join(build, 'profile/SKILL.md'), '# Voice\n\nKeep it short.\nI always say thanks a lot for the quick turnaround here.\n')
-  fs.writeFileSync(path.join(build, 'profile/examples/slack.md'), 'example one\n')
-  fs.writeFileSync(path.join(build, 'scrubbed/001.md'), '---\nchannel: slack\n---\nHey team, thanks a lot for the quick turnaround here, great work.\n')
+  fs.writeFileSync(path.join(build, 'profile/examples/chat.md'), 'example one\n')
+  fs.writeFileSync(path.join(build, 'scrubbed/001.md'), '---\nchannel: chat\n---\nHey team, thanks a lot for the quick turnaround here, great work.\n')
   return { home, build }
 }
 
@@ -35,7 +35,7 @@ test('installs into empty target with marker', () => {
   assert.equal(status, 0)
   const target = path.join(home, 'skills/my-voice')
   assert.ok(fs.existsSync(path.join(target, 'SKILL.md')))
-  assert.ok(fs.existsSync(path.join(target, 'examples/slack.md')))
+  assert.ok(fs.existsSync(path.join(target, 'examples/chat.md')))
   const marker = JSON.parse(fs.readFileSync(path.join(target, '.voice-profile'), 'utf8'))
   assert.equal(marker.name, 'my-voice')
   assert.ok(marker.builtAt)
@@ -207,13 +207,13 @@ test('kept-lines lists every line under ## Examples and quoted spans of 3+ words
   const { home, build } = setup()
   fs.writeFileSync(path.join(build, 'profile/SKILL.md'), [
     '---', 'name: my-voice', '---', '## Voice', '- Says "quick turnaround here" often', "- Says 'great work' a lot",
-    '- Writes "not from any message at all"', '', '## Examples', 'Slack, thanks: "thanks a lot"', '', 'ok then',
+    '- Writes "not from any message at all"', '', '## Examples', 'chat, thanks: "thanks a lot"', '', 'ok then',
     '## Feedback', 'Say “thanks a lot for” sometimes. I always say thanks a lot for the quick turnaround here.',
   ].join('\n'))
   const { out } = vp(['kept-lines', '--build', build], home)
   assert.equal(out.ok, true)
   assert.deepEqual(out.lines.map((l) => l.line), [5, 10, 12, 14])
-  assert.equal(out.lines[1].text, 'Slack, thanks: "thanks a lot"')
+  assert.equal(out.lines[1].text, 'chat, thanks: "thanks a lot"')
 })
 
 test('kept mode creates feedback.md once and never overwrites it', () => {

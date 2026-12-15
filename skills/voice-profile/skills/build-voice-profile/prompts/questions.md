@@ -13,7 +13,7 @@ You read every scrubbed message, fill in what each was for, and write the few qu
 - For each message with no `purpose` in its header, add a `purpose:` line to the header of `build/scrubbed/<id>.md` (wrap the value in double quotes if it contains `#` or `"`). Change nothing else in the file.
 - `build/questions.json`: a JSON array of items `{"id", "kind", "question", "samples", "options"?}`, in this order:
   1. **One `purpose` item**, id `P1`, when you added any purpose: the question lists each guess as `<id>: <purpose>` and asks the person to correct any that are wrong. `samples` holds those ids.
-  2. **One `header` item per missing `channel` or `audience`**, ids `H1`, `H2`, …: "Message 004 reads like a Slack reply to your manager. Who was it to?" `samples` holds that id; `options` holds up to 4 values from the allowed lists, likeliest first (channel: slack, email, other; audience: manager, peer, report, external, group, other).
+  2. **One `header` item per missing `channel` or `audience`**, ids `H1`, `H2`, …: "Message 004 reads like a chat reply to your manager. Who was it to?" `samples` holds that id; `options` holds up to 4 values from the allowed lists, likeliest first (channel: chat, email, other; audience: manager, peer, report, external, group, other).
   3. **At most 8 `voice` items**, ids `Q1`, `Q2`, …, described below.
 
 Ids never repeat across builds: when `build/answers.json` exists, number each letter on from its highest id there (with `Q3` there, your first voice item is `Q4`; with a `P1` there, your purpose item is `P2`).

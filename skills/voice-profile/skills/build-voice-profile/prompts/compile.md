@@ -30,15 +30,15 @@ You condense the verified claims into the small skill a drafting agent loads eve
 - **Keep the move, not the phrase.** A phrase seen in only one message is at most a labelled example of a move ("warm thanks in a formal set phrase, for example ..."), never wording the drafter must copy. Write the rule as the move.
 - **"How {{person}} differs from default AI writing"**: the 5–7 rules that most separate them from default AI writing, the ones a drafter must never miss.
 - **Voice**: how they sound everywhere: tone, rhythm, word choice.
-- **By situation**: what changes by channel and audience, each bullet led by its scope: "Slack, to peers: …", "Email, to clients: …".
-- **Avoid**: default-AI habits from `avoids` claims, written as what to leave out: "No greeting on Slack."
-- Each bullet is one instruction to the drafter, concrete enough to follow, with numbers where the claim has them: "Start lowercase on Slack (8 in 10 messages); capitalise in email."
+- **By situation**: what changes by channel and audience, each bullet led by its scope: "Chat, to peers: …", "Email, to clients: …".
+- **Avoid**: default-AI habits from `avoids` claims, written as what to leave out: "No greeting in chat."
+- Each bullet is one instruction to the drafter, concrete enough to follow, with numbers where the claim has them: "Start lowercase in chat (8 in 10 messages); capitalise in email."
 - Each claim lands in one bullet; one bullet may combine related claims. Record every bullet's exact text (after `- `) and its claim ids in `compile-map.json`.
 - Plain `- ` bullets on one line each, so the map text matches the file exactly.
 
 ## Examples
 
-- `## Examples` holds 2–3 very short lines in the person's own words, copied from training message bodies (placeholders kept), each labelled with its situation: `Slack, declining a request: "can't thursday, dentist. could do friday morning if that helps"`. Pick lines that show the top differences at work.
+- `## Examples` holds 2–3 very short lines in the person's own words, copied from training message bodies (placeholders kept), each labelled with its situation: `Chat, declining a request: "can't thursday, dentist. could do friday morning if that helps"`. Pick lines that show the top differences at work.
 - `examples/<channel>.md` holds that channel's training messages in full, each under a heading naming its audience and purpose. Where `[NAME]` stands for the person's own name under a sign-off, write their first name (the `person` value in options.json) instead, so a draft signs with their name rather than a placeholder. Training messages only: messages from `build/dev/` or `build/test/` would hand the drafters the answers.
 
 ## Budget

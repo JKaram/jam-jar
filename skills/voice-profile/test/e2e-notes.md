@@ -2,6 +2,8 @@
 
 Date: 2026-12-14. Both fixtures were run through `skills/build-voice-profile/SKILL.md` and its `prompts/*.md`, step by step, on branch `feat/voice-profile`.
 
+Note: the outputs in `e2e-output/` predate the slack→chat rename, so they still say `channel: slack` and `examples/slack.md`.
+
 ## How it was run
 
 - **No-subagent mode.** I couldn't start a fresh session or subagents, so I did every per-message step (scrub, gist, questions, analyze, draft, judge) myself, inline, one message at a time, following each prompt file. That is SKILL.md's documented "Without subagents" mode. **The blind test was not blind**: I had read the messages set aside for it while scrubbing and gisting. My drafts were also written by someone who had seen the real messages. So the blind-test results and the tuning `flaggedCount`s say nothing about the profile's quality. They only show that the commands and files work end to end.

@@ -36,7 +36,7 @@ Keep what identifies no one: weekdays, months, times and dates ("thursday", "3pm
 The person's spelling, typos, capitalisation, punctuation, emoji, spacing and line breaks are what the profile learns from. Copy every other character exactly.
 
 - The placeholder takes the place of the identifying span only: `Dana's` → `[NAME]'s`, `@dana.k` → `[NAME]`, `acme.com` → `[LINK]`.
-- Keep the header's other fields and its order as they are.
+- Write the `channel` value normalised: any chat app (Slack, Teams, Google Chat, WhatsApp, iMessage and similar) becomes `chat`; `email` stays; anything else becomes `other`. Keep the header's other fields and its order as they are.
 
 ## Final check
 

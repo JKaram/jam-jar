@@ -1,17 +1,17 @@
 # voice-profile
 
-Turns about 20 of your real sent messages into a small skill that drafts Slack messages and emails in your voice, then checks it with a blind test you take: you see one of your messages beside a draft written from the profile, and guess which is yours.
+Turns about 20 of your real sent messages into a small skill that drafts chat messages and emails in your voice, then checks it with a blind test you take: you see one of your messages beside a draft written from the profile, and guess which is yours.
 
 ## Before you start
 
 - **Node.js 22 or newer.** Check with `node --version`. The builder stops and tells you if it's missing.
-- **About 20 messages you actually sent**, one `.md` file each, in one folder: roughly 10 Slack and 5 email, recent, everyday ones as well as careful ones, including a few harder moments (saying no, bad news, apologies). Leave out quoted replies, forwarded text and auto-signatures. You need at least 6.
+- **About 20 messages you actually sent**, one `.md` file each, in one folder: roughly 10 chat (Slack, Teams and similar) and 5 email, recent, everyday ones as well as careful ones, including a few harder moments (saying no, bad news, apologies). Leave out quoted replies, forwarded text and auto-signatures. You need at least 6.
 
 Each file starts with a short header. Missing fields are fine; Claude asks.
 
 ```markdown
 ---
-channel: slack          # slack | email | other
+channel: chat           # chat | email | other (Slack, Teams and similar all count as chat)
 audience: peer          # manager | peer | report | external | group | other
 context: "can you cover thursday?"   # optional: what it replied to
 purpose: turning down a shift swap   # optional: Claude guesses it

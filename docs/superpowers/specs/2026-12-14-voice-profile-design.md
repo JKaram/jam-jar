@@ -1,7 +1,7 @@
 # Voice profile: design
 
 A jam-jar plugin that turns someone's real writing samples into a tested
-**writing profile**: a skill their agent loads to draft Slack messages,
+**writing profile**: a skill their agent loads to draft chat messages,
 emails and similar text in their voice.
 
 Status: design, awaiting approval. Working names (`voice-profile` for the
@@ -66,7 +66,7 @@ There are two artifacts. The writer only ever sees the second.
 Claims grouped into:
 
 - **Voice**: holds in every situation.
-- **Situations**: varies by channel (Slack, email) and audience (manager,
+- **Situations**: varies by channel (chat, email) and audience (manager,
   peer, report, external, group).
 - **Mechanics**: measured by script: message length, sentence length,
   punctuation, capitalisation, greetings and sign-offs.
@@ -88,7 +88,7 @@ Gaps (situations with no samples) are listed explicitly.
 ~/.claude/skills/my-voice/
   SKILL.md        ← compact profile, loaded on every draft
   examples/
-    slack.md      ← full examples, read only for long/unusual drafts
+    chat.md       ← full examples, read only for long/unusual drafts
     email.md
 ```
 
@@ -157,7 +157,7 @@ Each sample is one message with a small header:
 
 ```markdown
 ---
-channel: slack            # slack | email | other
+channel: chat             # chat | email | other (Slack, Teams and similar all count as chat)
 audience: peer            # manager | peer | report | external | group | other
 purpose: turning down a request to cover a shift
 context: "can you cover thursday?"   # optional: what it replied to
@@ -186,14 +186,14 @@ Guidance shown before the person pastes anything:
   else or an AI wrote or heavily edited: those teach the profile default
   AI writing.
 - **Recent,** roughly the last few months.
-- **Everyday over careful.** Short Slack replies count as much as long
+- **Everyday over careful.** Short chat replies count as much as long
   emails, and they're most of what the agent will draft.
 - **A spread of situations,** including saying no, bad news, disagreeing,
   asking for something, thanks and apologies.
 - **Leave out** quoted replies, forwarded text, auto-signatures, pasted
   code or logs.
 
-Target for about 20: roughly 10 Slack, 5 email, and at least one of each
+Target for about 20: roughly 10 chat (Slack, Teams and similar), 5 email, and at least one of each
 harder moment; a coverage view tracks this. The builder warns below a
 minimum (starting point: 10) and lists which situations are thin. Exact
 numbers are the builder's call, to be tuned against real sample sets.

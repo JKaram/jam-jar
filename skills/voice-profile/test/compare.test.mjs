@@ -55,19 +55,19 @@ const vp = (build) => {
 
 test('compare writes compare.json grouped by channel and all', () => {
   const build = setup(
-    [['a', 'slack', 'ok sure'], ['b', 'slack', 'sounds good'], ['c', 'email', 'Hello there, thanks.']],
+    [['a', 'chat', 'ok sure'], ['b', 'chat', 'sounds good'], ['c', 'email', 'Hello there, thanks.']],
     [['a', 'ok sure'], ['b', 'sounds good'], ['c', 'Hello there, thanks.']],
   )
   const { status, out } = vp(build)
   assert.equal(status, 0)
-  assert.deepEqual(Object.keys(out.groups).sort(), ['all', 'slack'])
+  assert.deepEqual(Object.keys(out.groups).sort(), ['all', 'chat'])
   assert.equal(out.flaggedCount, 0)
   const file = JSON.parse(fs.readFileSync(path.join(build, 'runs/tune-1/compare.json'), 'utf8'))
   assert.deepEqual(file, { groups: out.groups, flaggedCount: 0 })
 })
 
 test('missing draft for a dev id is an error', () => {
-  const build = setup([['a', 'slack', 'ok'], ['b', 'slack', 'sure']], [['a', 'ok']])
+  const build = setup([['a', 'chat', 'ok'], ['b', 'chat', 'sure']], [['a', 'ok']])
   const { status, out } = vp(build)
   assert.equal(status, 1)
   assert.equal(out.ok, false)
@@ -75,14 +75,14 @@ test('missing draft for a dev id is an error', () => {
 })
 
 test('draft with no matching dev id is an error', () => {
-  const build = setup([['a', 'slack', 'ok']], [['a', 'ok'], ['zzz', 'x']])
+  const build = setup([['a', 'chat', 'ok']], [['a', 'ok'], ['zzz', 'x']])
   const { out } = vp(build)
   assert.equal(out.ok, false)
   assert.match(out.errors[0], /zzz/)
 })
 
 test('a draft with frontmatter is measured by its body', () => {
-  const build = setup([['a', 'slack', 'ok'], ['b', 'slack', 'sure']], [['a', '---\nchannel: slack\n---\nok'], ['b', 'sure']])
+  const build = setup([['a', 'chat', 'ok'], ['b', 'chat', 'sure']], [['a', '---\nchannel: chat\n---\nok'], ['b', 'sure']])
   const { status, out } = vp(build)
   assert.equal(status, 0)
   assert.equal(out.flaggedCount, 0)

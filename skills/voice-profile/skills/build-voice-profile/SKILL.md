@@ -1,6 +1,6 @@
 ---
 name: build-voice-profile
-description: Builds or rebuilds a writing-voice skill from someone's real messages, so their agent can draft Slack messages and emails that sound like them. Use when the user wants to create, rebuild or test their writing voice profile.
+description: Builds or rebuilds a writing-voice skill from someone's real messages, so their agent can draft chat messages and emails that sound like them. Use when the user wants to create, rebuild or test their writing voice profile.
 ---
 
 # Build a voice profile
@@ -21,7 +21,7 @@ Scripts do every mechanical step; each judgment step has a prompt in `prompts/`.
 
 **The blind test stays blind.** Until the person has answered the blind test, you never see the body of a message that may be in the final test. Before step 2 that is every message, so you open no message body then; after it, `build/test/`, `build/runs/blind/` and `build/pairs.json` reach you only through what the commands print and the header-only `grep` in step 10. Tuning messages (`build/dev/`) reach you only through the judge's report, which describes them without quoting them. Drafters in steps 9 and 10 get `build/profile/` plus one message's channel, audience, purpose and gist: never the real message.
 
-**File edits go through a subagent.** To change a header field or replace a word in a message file, give a subagent the file path and the exact change ("in `build/scrubbed/004.md`, set `channel: slack`; change nothing else; reply only 'done'"), so you never open the file.
+**File edits go through a subagent.** To change a header field or replace a word in a message file, give a subagent the file path and the exact change ("in `build/scrubbed/004.md`, set `channel: chat`; change nothing else; reply only 'done'"), so you never open the file.
 
 **Without subagents.** If you can't start subagents, do the same steps yourself one at a time, following the same prompt files. Then the test isn't blind: I'd have read the messages set aside for it. Tell the person so before the blind test, and that the score will flatter the profile.
 
@@ -38,7 +38,7 @@ Scripts do every mechanical step; each judgment step has a prompt in `prompts/`.
    - What should the profile call you? (their first name: `person`)
    - Profile name? Default `my-voice`; lowercase letters, digits and hyphens, starting with a letter (`name`).
    - Keep your messages? Yes (default): "I keep the scrubbed messages so I can rebuild and re-test later." No: "I work in a temporary folder and delete it when I'm done, with your scrubbed messages in it. Claude Code's own history of this session isn't deleted. Before I finish, you approve every line of your own writing left in the profile." (`keepSamples`)
-   - Which do you write in: Slack, email, other? (multi-select: `channels`, lowercase)
+   - Which do you write in: chat (Slack, Teams and similar), email, other? (multi-select: `channels`, lowercase values `chat`, `email`, `other`)
 
    `<home>` is `$VP_HOME` if set, else `~/.claude`. If `<home>/skills/<name>/` exists without a `.voice-profile` file inside, it's a skill I didn't make: ask for another name.
 3. Show "What to collect" (below) and ask for the folder path.
@@ -53,16 +53,16 @@ Show this before they gather anything:
 
 - **Your own, actually sent.** No drafts, templates, or messages someone else or an AI wrote or edited: those would teach me default AI writing.
 - **Recent,** roughly the last few months.
-- **Everyday over careful.** Short Slack replies count as much as long emails; they're most of what I'll draft.
+- **Everyday over careful.** Short chat replies count as much as long emails; they're most of what I'll draft.
 - **A spread of situations,** including saying no, bad news, disagreeing, asking for something, thanks and apologies.
 - **Leave out** quoted replies, forwarded text, auto-signatures, pasted code or logs.
-- About 20 in total: roughly 10 Slack, 5 email, and at least one of each harder moment. Fewer than 10 gives a weaker profile; I need at least 6.
+- About 20 in total: roughly 10 chat (Slack, Teams and similar) and 5 email, and at least one of each harder moment. Fewer than 10 gives a weaker profile; I need at least 6.
 
 One `.md` file per message, in one folder (or its `samples/` subfolder):
 
 ```markdown
 ---
-channel: slack          # slack | email | other (needed)
+channel: chat           # chat | email | other (needed; Slack, Teams and similar all count as chat)
 audience: peer          # manager | peer | report | external | group | other (needed)
 context: "can you cover thursday?"   # what it replied to: optional, helps for replies
 purpose: turning down a shift swap   # optional: I'll guess it and you correct me

@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { parseSample, serializeSample } from '../skills/build-voice-profile/scripts/lib/frontmatter.mjs'
 
 test('parses header with comments and quoted values', () => {
-  const s = parseSample('---\nchannel: slack   # slack | email\ncontext: "can you cover thursday?"\n---\ncan\'t thursday')
-  assert.deepEqual(s.header, { channel: 'slack', context: 'can you cover thursday?' })
+  const s = parseSample('---\nchannel: chat   # chat | email\ncontext: "can you cover thursday?"\n---\ncan\'t thursday')
+  assert.deepEqual(s.header, { channel: 'chat', context: 'can you cover thursday?' })
   assert.equal(s.body, "can't thursday")
 })
 test('sample without header is all body', () => {

@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseSample } from '../lib/frontmatter.mjs'
+import { normalizeChannel } from '../lib/channel.mjs'
 import { measure } from './measure.mjs'
 import { readPerson } from '../lib/paths.mjs'
 import { maskName } from '../lib/text.mjs'
@@ -56,7 +57,7 @@ function run({ build, run: n }) {
 
   const buckets = new Map([['all', { real: [], draft: [] }]])
   for (const { id, header, body } of dev) {
-    for (const key of ['all', header.channel || 'other']) {
+    for (const key of ['all', normalizeChannel(header.channel)]) {
       if (!buckets.has(key)) buckets.set(key, { real: [], draft: [] })
       buckets.get(key).real.push(body)
       buckets.get(key).draft.push(drafts.get(id))

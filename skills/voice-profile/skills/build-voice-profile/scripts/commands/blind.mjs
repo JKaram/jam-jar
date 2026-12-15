@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseSample } from '../lib/frontmatter.mjs'
+import { normalizeChannel } from '../lib/channel.mjs'
 import { mulberry32, shuffle } from '../lib/rng.mjs'
 import { readPerson } from '../lib/paths.mjs'
 import { maskName } from '../lib/text.mjs'
@@ -80,7 +81,7 @@ function blindPairs({ build, seed }) {
     const [realBody, draftBody] = [r.body.trim(), drafts.get(r.id).trim()]
     return {
       n: i + 1,
-      situation: { channel: r.header.channel ?? '', audience: r.header.audience ?? '', purpose: r.header.purpose ?? '' },
+      situation: { channel: r.header.channel ? normalizeChannel(r.header.channel) : '', audience: r.header.audience ?? '', purpose: r.header.purpose ?? '' },
       A: sides[i] === 'A' ? realBody : draftBody,
       B: sides[i] === 'B' ? realBody : draftBody,
     }

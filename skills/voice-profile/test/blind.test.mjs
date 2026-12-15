@@ -19,7 +19,7 @@ function setup(count = 6, { skipDraft } = {}) {
   fs.mkdirSync(path.join(build, 'runs/blind/drafts'), { recursive: true })
   for (let i = 1; i <= count; i++) {
     const id = `s${i}`
-    fs.writeFileSync(path.join(build, 'test', `${id}.md`), `---\nchannel: slack\naudience: peer\npurpose: ask for a review\ncontext: SECRET-CONTEXT-${i}\n---\nREAL body ${i}\n`)
+    fs.writeFileSync(path.join(build, 'test', `${id}.md`), `---\nchannel: chat\naudience: peer\npurpose: ask for a review\ncontext: SECRET-CONTEXT-${i}\n---\nREAL body ${i}\n`)
     if (id !== skipDraft) fs.writeFileSync(path.join(build, 'runs/blind/drafts', `${id}.md`), `DRAFT body ${i}\n`)
   }
   return build
@@ -39,7 +39,7 @@ test('pairs cover every test sample once', () => {
     const num = p.sample.slice(1)
     assert.equal(shown[p.real], `REAL body ${num}`)
     assert.equal(shown[p.real === 'A' ? 'B' : 'A'], `DRAFT body ${num}`)
-    assert.deepEqual(shown.situation, { channel: 'slack', audience: 'peer', purpose: 'ask for a review' })
+    assert.deepEqual(shown.situation, { channel: 'chat', audience: 'peer', purpose: 'ask for a review' })
   })
 })
 
@@ -124,7 +124,7 @@ test('with an odd count, the extra real message lands in A for some seeds and B 
 
 test('CRLF bodies are shown with LF line ends', () => {
   const build = setup(2)
-  fs.writeFileSync(path.join(build, 'test', 's1.md'), '---\r\nchannel: slack\r\n---\r\nline one\r\nline two\r\n')
+  fs.writeFileSync(path.join(build, 'test', 's1.md'), '---\r\nchannel: chat\r\n---\r\nline one\r\nline two\r\n')
   fs.writeFileSync(path.join(build, 'runs/blind/drafts', 's1.md'), 'draft one\r\ndraft two\r\n')
   const { out, stdout } = vp('blind-pairs', '--build', build)
   const i = readPairs(build).findIndex((p) => p.sample === 's1')

@@ -3,7 +3,7 @@
   "person": "Tam",
   "keepSamples": false,
   "channels": [
-    "slack",
+    "chat",
     "email"
   ]
 }

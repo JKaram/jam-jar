@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseSample } from '../lib/frontmatter.mjs'
+import { normalizeChannel } from '../lib/channel.mjs'
 import { PLACEHOLDER, words, sentences } from '../lib/text.mjs'
 
 const NONE = '(none)'
@@ -107,7 +108,7 @@ export function measure(rawBodies) {
 export function measureGroups(samples) {
   const buckets = new Map([['all', []]])
   for (const { header, body } of samples) {
-    const channel = header.channel || 'other'
+    const channel = normalizeChannel(header.channel)
     const audience = header.audience || 'other'
     for (const key of ['all', channel, `${channel}/${audience}`]) {
       if (!buckets.has(key)) buckets.set(key, [])

@@ -7,13 +7,13 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const VP = path.join(path.dirname(fileURLToPath(import.meta.url)), '../skills/build-voice-profile/scripts/vp.mjs')
-const HEADER = '---\nchannel: slack\naudience: peer\npurpose: ask\n---\n'
+const HEADER = '---\nchannel: chat\naudience: peer\npurpose: ask\n---\n'
 
 function setup(n, { name = 'my-voice', body = (id) => `message number ${id}`, header = () => HEADER, options = {} } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vp-intake-'))
   const input = path.join(root, 'in')
   fs.mkdirSync(input)
-  fs.writeFileSync(path.join(input, 'options.json'), JSON.stringify({ name, person: 'Jo', keepSamples: true, channels: ['slack'], ...options }))
+  fs.writeFileSync(path.join(input, 'options.json'), JSON.stringify({ name, person: 'Jo', keepSamples: true, channels: ['chat'], ...options }))
   for (let i = 1; i <= n; i++) {
     const id = String(i).padStart(3, '0')
     fs.writeFileSync(path.join(input, `${id}.md`), header(id) + body(id))
@@ -83,7 +83,7 @@ test('intake checks person, keepSamples and channels in options.json', () => {
   for (const [options, field] of [
     [{ person: '' }, 'person'], [{ person: 3 }, 'person'], [{ person: undefined }, 'person'],
     [{ keepSamples: 'no' }, 'keepSamples'], [{ keepSamples: undefined }, 'keepSamples'],
-    [{ channels: 'slack' }, 'channels'], [{ channels: ['slack', 2] }, 'channels'],
+    [{ channels: 'chat' }, 'channels'], [{ channels: ['chat', 2] }, 'channels'],
   ]) {
     const { status, out } = intake(setup(12, { options }))
     assert.equal(status, 1, JSON.stringify(options))
@@ -94,7 +94,7 @@ test('intake checks person, keepSamples and channels in options.json', () => {
 test('the below-10 warning counts messages per channel and audience', () => {
   const header = (id) => (id <= '005' ? HEADER : id <= '007' ? '---\nchannel: email\naudience: manager\n---\n' : '')
   const { out } = intake(setup(8, { header }))
-  assert.match(out.warnings[0], /5 slack to peer, 2 email to manager, 1 not labelled yet/)
+  assert.match(out.warnings[0], /5 chat to peer, 2 email to manager, 1 not labelled yet/)
 })
 test('intake rejects empty body', () => {
   const { out } = intake(setup(12, { body: (id) => (id === '002' ? '  \n' : 'fine') }))
@@ -102,7 +102,7 @@ test('intake rejects empty body', () => {
   assert.match(out.errors.join('\n'), /002.*empty/)
 })
 test('intake reports missing header fields per sample', () => {
-  const { out } = intake(setup(12, { header: (id) => (id === '003' ? '---\nchannel: slack\n---\n' : HEADER) }))
+  const { out } = intake(setup(12, { header: (id) => (id === '003' ? '---\nchannel: chat\n---\n' : HEADER) }))
   assert.deepEqual(out.missing, { '003': ['audience', 'purpose'] })
   assert.equal(out.ok, true)
 })
@@ -123,4 +123,9 @@ test('unreadable sample is reported as JSON, not a stack trace', () => {
 test('unknown command exits 1', () => {
   const r = spawnSync('node', [VP, 'nope'], { encoding: 'utf8' })
   assert.equal(r.status, 1)
+})
+test('a channel: teams sample is reported as chat', () => {
+  const header = (id) => (id <= '003' ? '---\nchannel: teams\naudience: peer\n---\n' : HEADER)
+  const { out } = intake(setup(8, { header }))
+  assert.match(out.warnings[0], /8 chat to peer/)
 })

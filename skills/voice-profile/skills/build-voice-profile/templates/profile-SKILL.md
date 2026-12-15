@@ -1,6 +1,6 @@
 ---
 name: {{name}}
-description: Writes Slack messages, emails and similar text in {{person}}'s voice. Use when drafting, replying to or rewriting messages for them.
+description: Writes chat messages, emails and similar text in {{person}}'s voice. Use when drafting, replying to or rewriting messages for them.
 ---
 
 # Writing as {{person}}

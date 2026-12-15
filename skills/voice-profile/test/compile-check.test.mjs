@@ -15,7 +15,7 @@ const evidence = { claims: [{ id: 'V1' }, { id: 'S1' }, { id: 'A1' }], gaps: [] 
 const map = [
   { rule: 'Opens with the answer, no greeting.', claims: ['V1'] },
   { rule: 'Keeps it to two sentences.', claims: ['V1'] },
-  { rule: 'Drops the sign-off in Slack.', claims: ['S1'] },
+  { rule: 'Drops the sign-off in chat.', claims: ['S1'] },
   { rule: 'Never uses exclamation marks.', claims: ['A1'] },
 ]
 const options = { name: 'my-voice', keepSamples: true }
@@ -25,7 +25,7 @@ function skill({ longer = true, extra = '', name = 'my-voice', headings } = {}) 
   const bodies = {
     0: '- Opens with the answer, no greeting.',
     1: '- Keeps it to two sentences.',
-    2: '- Drops the sign-off in Slack.',
+    2: '- Drops the sign-off in chat.',
     3: '- Never uses exclamation marks.',
   }
   const sections = h.map((x, i) => `${x}\n${bodies[i] ?? 'Some text.'}\n`).join('\n')

@@ -47,7 +47,7 @@ for (const voice of VOICES) {
       const text = body.trim()
       const where = `${voice}/${f}`
       if (voice === 'terse-tam') {
-        if (header.channel === 'slack') {
+        if (header.channel === 'chat') {
           assert.ok(!/\p{Lu}/u.test(text.replace(PLACEHOLDER, '')), `${where} has uppercase`)
           assert.ok(!/^(hi|hello|hey|dear|good morning)\b/i.test(text), `${where} opens with a greeting`)
         } else assert.ok(text.endsWith('Thanks,\nTam'), `${where} sign-off`)

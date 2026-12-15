@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseSample } from '../lib/frontmatter.mjs'
+import { normalizeChannel } from '../lib/channel.mjs'
 import { mulberry32, shuffle } from '../lib/rng.mjs'
 
 const SHARE = 0.15
@@ -25,7 +26,7 @@ export function split(samples, seed = 1) {
   const rand = mulberry32(seed)
   const byChannel = new Map()
   for (const { id, channel } of [...samples].sort((a, b) => (a.id < b.id ? -1 : 1))) {
-    const key = channel || 'other'
+    const key = normalizeChannel(channel)
     if (!byChannel.has(key)) byChannel.set(key, [])
     byChannel.get(key).push(id)
   }
@@ -87,7 +88,7 @@ function run({ build, seed, reset }) {
 
   const found = fs.readdirSync(scrubbedDir).filter((f) => f.endsWith('.md')).sort().map((f) => ({
     id: path.basename(f, '.md'),
-    channel: parseSample(fs.readFileSync(path.join(scrubbedDir, f), 'utf8')).header.channel || 'other',
+    channel: normalizeChannel(parseSample(fs.readFileSync(path.join(scrubbedDir, f), 'utf8')).header.channel),
   }))
   const present = new Set(found.map((s) => s.id))
 
