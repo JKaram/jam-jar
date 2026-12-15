@@ -1,0 +1,134 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const VP = path.join(HERE, '../skills/build-voice-profile/scripts/vp.mjs')
+
+function vp(args, home) {
+  const r = spawnSync('node', [VP, ...args], { encoding: 'utf8', env: { ...process.env, VP_HOME: home } })
+  return { status: r.status, out: JSON.parse(r.stdout) }
+}
+
+// Builds a compiled build folder. Opt-out builds live in tmpdir (as paths.buildDir puts them).
+function setup({ keepSamples = true, name = 'my-voice', buildParent } = {}) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'vp-install-home-'))
+  const build = path.join(buildParent ?? fs.mkdtempSync(path.join(os.tmpdir(), 'vp-install-build-')), 'build')
+  fs.mkdirSync(path.join(build, 'profile/examples'), { recursive: true })
+  fs.mkdirSync(path.join(build, 'scrubbed'))
+  fs.writeFileSync(path.join(build, 'options.json'), JSON.stringify({ name, keepSamples, channels: ['slack'] }))
+  fs.writeFileSync(path.join(build, 'profile/SKILL.md'), '# Voice\n\nKeep it short.\nI always say thanks a lot for the quick turnaround here.\n')
+  fs.writeFileSync(path.join(build, 'profile/examples/slack.md'), 'example one\n')
+  fs.writeFileSync(path.join(build, 'scrubbed/001.md'), '---\nchannel: slack\n---\nHey team, thanks a lot for the quick turnaround here, great work.\n')
+  return { home, build }
+}
+
+test('installs into empty target with marker', () => {
+  const { home, build } = setup()
+  const { status, out } = vp(['install', '--build', build], home)
+  assert.equal(status, 0)
+  const target = path.join(home, 'skills/my-voice')
+  assert.ok(fs.existsSync(path.join(target, 'SKILL.md')))
+  assert.ok(fs.existsSync(path.join(target, 'examples/slack.md')))
+  const marker = JSON.parse(fs.readFileSync(path.join(target, '.voice-profile'), 'utf8'))
+  assert.equal(marker.name, 'my-voice')
+  assert.ok(marker.builtAt)
+  assert.equal(out.ok, true)
+  assert.ok(fs.existsSync(build), 'kept build stays')
+})
+
+test('refuses to overwrite a folder without the marker', () => {
+  const { home, build } = setup()
+  const target = path.join(home, 'skills/my-voice')
+  fs.mkdirSync(target, { recursive: true })
+  fs.writeFileSync(path.join(target, 'SKILL.md'), 'mine')
+  const { status, out } = vp(['install', '--build', build], home)
+  assert.equal(status, 1)
+  assert.equal(out.ok, false)
+  assert.match(out.errors[0], /There's already a skill called my-voice that I didn't make, so I left it alone\. Pick another name\./)
+  assert.equal(fs.readFileSync(path.join(target, 'SKILL.md'), 'utf8'), 'mine')
+  assert.deepEqual(fs.readdirSync(path.dirname(target)), ['my-voice'])
+})
+
+test('replaces a previously generated install', () => {
+  const { home, build } = setup()
+  assert.equal(vp(['install', '--build', build], home).out.ok, true)
+  const target = path.join(home, 'skills/my-voice')
+  fs.writeFileSync(path.join(target, 'stale.md'), 'old')
+  fs.writeFileSync(path.join(build, 'profile/SKILL.md'), 'new version')
+  assert.equal(vp(['install', '--build', build], home).out.ok, true)
+  assert.equal(fs.readFileSync(path.join(target, 'SKILL.md'), 'utf8'), 'new version')
+  assert.ok(!fs.existsSync(path.join(target, 'stale.md')))
+  assert.deepEqual(fs.readdirSync(path.dirname(target)), ['my-voice'])
+})
+
+test('rejects a bad name before touching any path', () => {
+  const { home, build } = setup({ name: '../evil' })
+  const { status, out } = vp(['install', '--build', build], home)
+  assert.equal(status, 1)
+  assert.equal(out.ok, false)
+  assert.ok(!fs.existsSync(path.join(home, 'skills')))
+})
+
+test('opt-out: no examples/, build dir under tmpdir deleted', () => {
+  const { home, build } = setup({ keepSamples: false })
+  const { out } = vp(['install', '--build', build], home)
+  assert.equal(out.ok, true)
+  const target = path.join(home, 'skills/my-voice')
+  assert.ok(fs.existsSync(path.join(target, 'SKILL.md')))
+  assert.ok(!fs.existsSync(path.join(target, 'examples')))
+  assert.ok(!fs.existsSync(build))
+  assert.ok(!fs.existsSync(path.join(home, 'voice-profiles')))
+})
+
+test('opt-out never deletes a build dir outside tmpdir', () => {
+  const outside = fs.mkdtempSync(path.join(HERE, 'outside-'))
+  try {
+    const { home, build } = setup({ keepSamples: false, buildParent: outside })
+    const { out } = vp(['install', '--build', build], home)
+    assert.equal(out.ok, true)
+    assert.equal(out.buildDeleted, false)
+    assert.ok(fs.existsSync(path.join(build, 'options.json')))
+  } finally {
+    fs.rmSync(outside, { recursive: true, force: true })
+  }
+})
+
+test('opt-out does not follow a symlink in tmpdir to a folder outside it', () => {
+  const outside = fs.mkdtempSync(path.join(HERE, 'outside-'))
+  const link = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vp-install-link-')), 'build')
+  try {
+    const { home, build } = setup({ keepSamples: false, buildParent: outside })
+    fs.symlinkSync(build, link)
+    const { out } = vp(['install', '--build', link], home)
+    assert.equal(out.ok, true)
+    assert.equal(out.buildDeleted, false)
+    assert.ok(fs.existsSync(path.join(build, 'options.json')))
+  } finally {
+    fs.rmSync(outside, { recursive: true, force: true })
+    fs.rmSync(path.dirname(link), { recursive: true, force: true })
+  }
+})
+
+test('kept-lines finds a 6-word run copied from a sample', () => {
+  const { home, build } = setup()
+  const { out } = vp(['kept-lines', '--build', build], home)
+  assert.equal(out.ok, true)
+  assert.equal(out.lines.length, 1)
+  assert.equal(out.lines[0].file, 'SKILL.md')
+  assert.equal(out.lines[0].line, 4)
+})
+
+test('kept mode creates feedback.md once and never overwrites it', () => {
+  const { home, build } = setup()
+  vp(['install', '--build', build], home)
+  const fb = path.join(home, 'voice-profiles/my-voice/feedback.md')
+  assert.ok(fs.readFileSync(fb, 'utf8').length > 0)
+  fs.writeFileSync(fb, 'my notes')
+  vp(['install', '--build', build], home)
+  assert.equal(fs.readFileSync(fb, 'utf8'), 'my notes')
+})
