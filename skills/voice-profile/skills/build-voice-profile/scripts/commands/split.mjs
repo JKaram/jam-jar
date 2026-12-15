@@ -6,15 +6,21 @@ import { mulberry32, shuffle } from '../lib/rng.mjs'
 const SHARE = 0.15
 const MIN_HELD_OUT = 2
 const MIN_TOTAL_FOR_MIN = 6
+// From 20 messages, the final test gets at least 4 (about 20%): 2 pairs can't show the person
+// can't reliably pick out their own message.
+const MIN_TOTAL_FOR_BIG_TEST = 20
+const MIN_TEST_BIG = 4
+const minimum = (set, total) => (set === 'test' && total >= MIN_TOTAL_FOR_BIG_TEST ? MIN_TEST_BIG : MIN_HELD_OUT)
 
 // Sizing is applied in this order, so channel balance wins over the overall minimum:
 //  1. Per channel, dev then test each take floor(n * 0.15), but only while the channel keeps
 //     at least 2 training samples (dev is filled first, test from what is left).
-//  2. If total >= 6 and dev or test still has fewer than 2, top it up one sample at a time from
-//     the channel with the most training samples left, still keeping 2 in training.
+//  2. If total >= 6 and dev or test still has fewer than its minimum (2; 4 for test from 20
+//     messages), top it up one sample at a time from the channel with the most training samples
+//     left, still keeping 2 in training.
 //  3. If that is impossible (every channel is down to 2), repeat step 2 keeping only 1. A channel
 //     never drops below 1 training sample, so a 1-sample channel never donates.
-//  4. If dev or test is still under 2, return it smaller and add a warning.
+//  4. If dev or test is still under its minimum, return it smaller and add a warning.
 export function split(samples, seed = 1) {
   const rand = mulberry32(seed)
   const byChannel = new Map()
@@ -35,7 +41,7 @@ export function split(samples, seed = 1) {
   if (samples.length >= MIN_TOTAL_FOR_MIN) {
     for (const set of ['dev', 'test']) {
       for (const keep of [2, 1]) {
-        while (groups.reduce((s, g) => s + g[set].length, 0) < MIN_HELD_OUT) {
+        while (groups.reduce((s, g) => s + g[set].length, 0) < minimum(set, samples.length)) {
           const donor = groups.filter((g) => g.train.length > keep).sort((a, b) => b.train.length - a.train.length)[0]
           if (!donor) break
           donor[set].push(donor.train.pop())
@@ -47,8 +53,8 @@ export function split(samples, seed = 1) {
   const flat = (key) => groups.flatMap((g) => g[key]).sort()
   const out = { samples: flat('train'), dev: flat('dev'), test: flat('test'), warnings: [] }
   if (samples.length >= MIN_TOTAL_FOR_MIN) {
-    for (const [set, what] of [['dev', 'tuning my draft'], ['test', 'the final test']]) {
-      if (out[set].length < MIN_HELD_OUT) {
+    for (const [set, what] of [['dev', 'tuning'], ['test', 'the final test']]) {
+      if (out[set].length < minimum(set, samples.length)) {
         out.warnings.push(`Only ${out[set].length} message${out[set].length === 1 ? '' : 's'} set aside for ${what}; add more messages across your channels for a fairer test.`)
       }
     }

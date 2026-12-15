@@ -15,12 +15,27 @@ const email = (n) => make('email', n)
 const all = (r) => [...r.samples, ...r.dev, ...r.test]
 const countIn = (ids, prefix) => ids.filter((id) => id.startsWith(prefix)).length
 
-test('20 samples split 14/3/3 with disjoint sets covering all ids', () => {
+test('20 samples split 13/3/4 with disjoint sets covering all ids', () => {
   const S = slack(20)
   const r = split(S)
-  assert.deepEqual([r.samples.length, r.dev.length, r.test.length], [14, 3, 3])
+  assert.deepEqual([r.samples.length, r.dev.length, r.test.length], [13, 3, 4])
   assert.deepEqual(all(r).sort(), S.map((s) => s.id).sort())
   assert.equal(new Set(all(r)).size, 20)
+})
+
+test('with 20 or more, at least 4 go to the final test and 2 to tuning, keeping 2 training per channel', () => {
+  const r = split([...slack(12), ...email(8)])
+  assert.ok(r.test.length >= 4, `test ${r.test.length}`)
+  assert.ok(r.dev.length >= 2, `dev ${r.dev.length}`)
+  assert.ok(countIn(r.samples, 'slack') >= 2 && countIn(r.samples, 'email') >= 2)
+  assert.deepEqual(r.warnings, [])
+  const many = split([...slack(10), ...email(4), ...make('other', 3), ...make('x', 3)])
+  assert.ok(many.test.length >= 4 && many.dev.length >= 2)
+})
+
+test('below 20 the final test keeps its old minimum of 2', () => {
+  const r = split(slack(19))
+  assert.deepEqual([r.samples.length, r.dev.length, r.test.length], [15, 2, 2])
 })
 
 test('deterministic for a seed, different across seeds', () => {
@@ -61,6 +76,7 @@ test('six channels of 1: nothing set aside from single-sample channels, warns', 
   noEmptyChannel(r, S)
   assert.equal(r.dev.length + r.test.length, 0)
   assert.equal(r.warnings.length, 2)
+  assert.equal(r.warnings[0], 'Only 0 messages set aside for tuning; add more messages across your channels for a fairer test.')
 })
 
 test('a 1-sample channel is never a donor', () => {
