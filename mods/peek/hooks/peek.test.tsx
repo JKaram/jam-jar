@@ -29,10 +29,24 @@ const ran = (exitCode: number, stdout = ''): { value: ProcessRunResult } => ({
 /** The engine beneath the mod: a session in a worktree, git, and the agent list. */
 function world(
   on: On,
-  opts: { cwd?: string; mainRoot?: string; changes?: number; ahead?: string; agents?: Agent[] } = {},
+  opts: {
+    cwd?: string
+    mainRoot?: string
+    changes?: number
+    ahead?: string
+    agents?: Agent[]
+    gitFails?: boolean
+  } = {},
 ) {
+  // Tests may change these between refreshes.
+  const state = {
+    changes: opts.changes ?? 0,
+    gitFails: opts.gitFails ?? false,
+    // First look at every process the mod runs; return nothing to leave it to git's answers.
+    run: (_argv: readonly string[]): { value: ProcessRunResult } | undefined => undefined,
+  }
   const root = opts.cwd ?? ROOT
-  mock.clock(on)
+  const clock = mock.clock(on)
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.cwd', () => ({ value: root }))
   on('vcs.detect', () => ({
@@ -44,14 +58,23 @@ function world(
     defaultBranch: 'main',
     remote: 'origin',
   }))
-  on('vcs.status', () => ({
-    changes: Array.from({ length: opts.changes ?? 0 }, (_, i) => ({ path: `f${i}.ts`, state: 'modified' as const })),
-    unpublished: 0,
-  }))
+  on('vcs.status', () =>
+    state.gitFails
+      ? { unknown: 'not a repository' }
+      : {
+          changes: Array.from({ length: state.changes }, (_, i) => ({
+            path: `f${i}.ts`,
+            state: 'modified' as const,
+          })),
+          unpublished: 0,
+        },
+  )
   on('process.run', (_, e) => {
+    const custom = state.run(e.argv)
+    if (custom) return custom
     const [, verb] = e.argv
     if (verb === 'rev-parse') return ran(0, 'abc123\n')
-    if (verb === 'rev-list') return ran(0, `${opts.ahead ?? '0'}\n`)
+    if (verb === 'rev-list') return state.gitFails ? ran(1) : ran(0, `${opts.ahead ?? '0'}\n`)
     return ran(1)
   })
   on('agent.list', () => ({
@@ -71,13 +94,21 @@ function world(
       }),
     ),
   }))
+  return { state, clock }
+}
+
+/** The row's own words, and what its pulse draws (empty when there's no pulse). */
+async function row($: Engine): Promise<{ text: string; pulse: string }> {
+  const ui = await $.ui.mount(ABOVE_PROMPT)
+  const texts = await ui.findAll({ type: 'Text' })
+  const hasPulse = (await ui.findAll({ type: 'Client', key: 'agents' })).length > 0
+  const pulse = hasPulse ? await ui.findAll({ type: 'Text', in: 'agents' }) : []
+  await ui.unmount()
+  return { text: texts.map(t => t.text).join(''), pulse: pulse.map(t => t.text).join('') }
 }
 
 async function rowText($: Engine): Promise<string> {
-  const ui = await $.ui.mount(ABOVE_PROMPT)
-  const texts = await ui.findAll({ type: 'Text' })
-  await ui.unmount()
-  return texts.map(t => t.text).join('')
+  return (await row($)).text
 }
 
 test('a worktree shows its changes, commits ahead and agents at work', async ($, on) => {
@@ -96,7 +127,30 @@ test('a worktree shows its changes, commits ahead and agents at work', async ($,
   })
   await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
 
-  expect(await rowText($)).toBe('⎇ feature (worktree-feature) · ● 3 changed · ↑2 · 2 agents here ')
+  const { text, pulse } = await row($)
+  expect(text).toBe('⎇ feature (worktree-feature) · ● 3 changed · ↑2 ·  ')
+  expect(pulse).toContain('2 agents here')
+})
+
+test('the agents dot pulses, and holds still when motion is reduced', async ($, on) => {
+  world(on, { agents: [{ status: 'running', cwd: ROOT }] })
+  await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+
+  const ui = await $.ui.mount(ABOVE_PROMPT)
+  const dot = async () => (await ui.findAll({ type: 'Text', in: 'agents' }))[0]?.text
+  const frames = new Set<string | undefined>()
+  for (let i = 0; i < 5; i++) {
+    frames.add(await dot())
+    await ui.advance(180)
+  }
+  expect(frames.size).toBeGreaterThan(1)
+
+  await ui.setMotionReduced(true)
+  const still = await dot()
+  await ui.advance(720)
+  expect(await dot()).toBe(still)
+  expect(still).toBe('●')
+  await ui.unmount()
 })
 
 test('a clean worktree level with main says only that', async ($, on) => {
@@ -110,7 +164,7 @@ test('one agent is counted in the singular', async ($, on) => {
   world(on, { agents: [{ status: 'running', cwd: ROOT }] })
   await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
 
-  expect(await rowText($)).toContain('· 1 agent here')
+  expect((await row($)).pulse).toContain('1 agent here')
 })
 
 test('the main checkout draws no row', async ($, on) => {
@@ -122,4 +176,94 @@ test('the main checkout draws no row', async ($, on) => {
   await $.session.start({ cwd: '/repo', surface: 'terminal', isInteractive: true })
 
   expect(await rowText($)).toBe('engine')
+})
+
+const START = { cwd: ROOT, surface: 'terminal', isInteractive: true } as const
+
+test('Open in VS Code falls back to open -a, and toasts when both fail', async ($, on) => {
+  const { state } = world(on)
+  const runs: string[][] = []
+  const toasts: string[] = []
+  let codeExit = 1
+  let openExit = 0
+  on('ui.toast', (_, e) => {
+    toasts.push(e.text)
+    return { value: undefined }
+  })
+  state.run = argv => {
+    if (argv[0] === 'code') {
+      runs.push([...argv])
+      return ran(codeExit)
+    }
+    if (argv[0] === 'open') {
+      runs.push([...argv])
+      return ran(openExit)
+    }
+    return undefined
+  }
+  await $.session.start(START)
+
+  const ui = await $.ui.mount(ABOVE_PROMPT)
+  await ui.press({ key: 'open' })
+  expect(runs).toEqual([
+    ['code', '--new-window', ROOT],
+    ['open', '-a', 'Visual Studio Code', ROOT],
+  ])
+  expect(toasts).toEqual([])
+
+  openExit = 1
+  runs.length = 0
+  await ui.press({ key: 'open' })
+  expect(runs.length).toBe(2)
+  expect(toasts).toEqual([`Couldn't open VS Code at ${ROOT}`])
+  await ui.unmount()
+})
+
+test('when git fails the row is just the name and branch', async ($, on) => {
+  world(on, { gitFails: true })
+  await $.session.start(START)
+
+  expect(await rowText($)).toBe('⎇ feature (worktree-feature) ')
+})
+
+test('edits refresh the row; reads do not', async ($, on) => {
+  const { state, clock } = world(on, { changes: 1 })
+  on('tool.call', () => ({ result: 'ok' }))
+  await $.session.start(START)
+  expect(await rowText($)).toContain('● 1 changed')
+
+  state.changes = 4
+  await $.tool.call({ tool: 'Read', file_path: '/repo/a.ts' })
+  await clock.settle()
+  expect(await rowText($)).toContain('● 1 changed')
+
+  await $.tool.call({ tool: 'Edit', file_path: '/repo/a.ts', old_string: 'a', new_string: 'b' })
+  await clock.settle()
+  expect(await rowText($)).toContain('● 4 changed')
+})
+
+test('the row catches up every 5 seconds', async ($, on) => {
+  const { state, clock } = world(on, { changes: 1 })
+  await $.session.start(START)
+  expect(await rowText($)).toContain('● 1 changed')
+
+  state.changes = 2
+  await clock.advance(4000)
+  expect(await rowText($)).toContain('● 1 changed')
+  await clock.advance(1000)
+  expect(await rowText($)).toContain('● 2 changed')
+})
+
+test('while a survey is up the mod draws nothing of its own', async ($, on) => {
+  world(on, { changes: 3 })
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  await $.session.start(START)
+
+  const ui = await $.ui.mount({ ...ABOVE_PROMPT, props: { ...ABOVE_PROMPT.props, hasSurvey: true } })
+  const text = (await ui.findAll({ type: 'Text' })).map(t => t.text).join('')
+  await ui.unmount()
+  expect(text).toBe('engine')
 })

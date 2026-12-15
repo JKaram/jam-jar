@@ -137,8 +137,13 @@ export function details(worktree: Worktree): string[] {
     parts.push(worktree.changed === 0 ? 'clean' : `● ${worktree.changed} changed`)
   }
   if (worktree.ahead) parts.push(`↑${worktree.ahead}`)
-  if (worktree.agents) parts.push(worktree.agents === 1 ? '1 agent here' : `${worktree.agents} agents here`)
   return parts
+}
+
+/** "1 agent here", "2 agents here", or null when none are at work. */
+export function agentsText(worktree: Worktree): string | null {
+  if (!worktree.agents) return null
+  return worktree.agents === 1 ? '1 agent here' : `${worktree.agents} agents here`
 }
 
 export const register: Register = on => {
@@ -174,19 +179,39 @@ export const register: Register = on => {
     const worktree = await read($, current)
     if (!worktree) return next(e)
 
-    const { Box, Button, Text } = $.ui.resolve(e)
+    const elements = $.ui.resolve(e)
+    const { Box, Button, Text } = elements
     const parts = details(worktree)
+    const agents = agentsText(worktree)
+
+    // The pulse runs in the terminal itself; surfaces without Client (VS Code,
+    // mobile) get the same words, still.
+    const agentsPart = !agents ? null : 'Client' in elements ? (
+      <elements.Client key="agents" module="./pulse.tsx" props={{ text: agents }} />
+    ) : (
+      <Text color="claude">● {agents}</Text>
+    )
 
     return (
-      <Box>
+      <Box flexDirection="row">
         <Text dimColor>
           ⎇ {worktree.name}
           {worktree.branch ? ` (${worktree.branch})` : ''}
         </Text>
         <Text color={worktree.changed ? 'yellow' : undefined} dimColor={!worktree.changed}>
-          {parts.length ? ` · ${parts.join(' · ')}` : ''}{' '}
+          {parts.length ? ` · ${parts.join(' · ')}` : ''}
         </Text>
-        <Button key="open" label="Open in VS Code" onPress={() => openInVSCode($, worktree.root)} />
+        {agentsPart ? <Text dimColor> · </Text> : null}
+        {agentsPart}
+        <Text> </Text>
+        {/* Gray at rest, full strength under the pointer: a secondary control. */}
+        <Button
+          key="open"
+          label="Open in VS Code"
+          variant="secondary"
+          dimColor
+          onPress={() => openInVSCode($, worktree.root)}
+        />
       </Box>
     )
   })
