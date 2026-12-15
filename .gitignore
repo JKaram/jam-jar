@@ -3,3 +3,4 @@
 .claude-plugin/types/
 **/.claude-plugin/types/
 .mcpb-cache/
+.local-samples/
