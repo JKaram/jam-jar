@@ -34,6 +34,23 @@ test('every prompts/*.md named in SKILL.md exists, and every prompt file is name
   }
 })
 
+// The main agent must never read a set-aside body: each SKILL.md line naming build/dev/ or build/test/
+// hands it to a subagent, reads headers only, describes split, or is the blind-test ground rule.
+test('SKILL.md only reaches build/dev/ and build/test/ through subagents or header-only grep', () => {
+  const HEADER_GREP = "grep -H -E '^(channel|audience|purpose):'"
+  const lines = read(path.join(SKILL_DIR, 'SKILL.md')).split('\n').filter((l) => /build\/(dev|test)\//.test(l))
+  assert.ok(lines.length > 0)
+  for (const line of lines) {
+    assert.ok(
+      /subagent/.test(line) || line.includes(HEADER_GREP) || line.includes('`vp split') || line.startsWith('**The blind test stays blind.**'),
+      `SKILL.md line may have the main agent read set-aside messages: ${line}`,
+    )
+    for (const grep of line.match(/`grep [^`]*`/g) ?? []) {
+      assert.ok(grep.startsWith('`' + HEADER_GREP), `grep over set-aside messages must be header-only: ${grep}`)
+    }
+  }
+})
+
 test('every prompt names an output path under build/', () => {
   for (const f of fs.readdirSync(PROMPTS).filter((x) => x.endsWith('.md'))) {
     const output = read(path.join(PROMPTS, f)).match(/^## Output\n([\s\S]*?)(?=^## |(?![\s\S]))/m)

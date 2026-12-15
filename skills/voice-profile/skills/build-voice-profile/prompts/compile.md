@@ -19,10 +19,10 @@ You condense the verified claims into the small skill a drafting agent loads eve
 
 ## Filling the template
 
-1. Replace `{{name}}` with `options.name`, `{{person}}` with `person`, `{{feedbackPath}}` with the feedback path and `{{home}}` with `home`.
-2. Delete every HTML comment (`<!-- … -->`). The checker ignores comment text, so the finished file holds none.
-3. When `keepSamples` is false: delete the whole `## Longer drafts` section, and delete the sentence "Append the agreed change, with today's date, to `{{feedbackPath}}`." from Feedback. Create no `examples/`.
-4. Keep the headings, in order, exactly as the template has them.
+1. When `keepSamples` is false, first: delete the whole `## Longer drafts` section, and delete the whole sentence starting "Append the agreed change" from Feedback. Create no `examples/`.
+2. Replace `{{name}}` with `options.name`, `{{person}}` with `person`, `{{feedbackPath}}` with the feedback path and `{{home}}` with `home`.
+3. Delete every HTML comment (`<!-- … -->`). The checker ignores comment text, so the finished file holds none.
+4. Keep the remaining headings, in order, exactly as the template has them.
 
 ## Rules (the first four sections)
 

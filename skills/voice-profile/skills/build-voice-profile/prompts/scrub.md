@@ -9,7 +9,7 @@ You remove identifying details from one message so it can be stored. The result 
 ## Output
 
 - `build/scrubbed/<id>.md`: the same file, header and body, with identifying details replaced by placeholders. Write this file and nothing else; the raw text goes nowhere but here, scrubbed.
-- Reply with one line: how many replacements you made, plus any word you weren't sure about. Leave the message text out of your reply.
+- Reply with: how many replacements you made; each first word of a sentence or line (or start of `context`) that you replaced, as `word → placeholder`; and each word you weren't sure about and left in. Words only: leave the message text out of your reply, because the caller must not see it.
 
 ## What to replace
 

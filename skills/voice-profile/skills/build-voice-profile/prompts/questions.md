@@ -16,6 +16,8 @@ You read every scrubbed message, fill in what each was for, and write the few qu
   2. **One `header` item per missing `channel` or `audience`**, ids `H1`, `H2`, …: "Message 004 reads like a Slack reply to your manager. Who was it to?" `samples` holds that id; `options` holds up to 4 values from the allowed lists, likeliest first (channel: slack, email, other; audience: manager, peer, report, external, group, other).
   3. **At most 8 `voice` items**, ids `Q1`, `Q2`, …, described below.
 
+`purpose` and `header` items may be about messages set aside for the final test, whose text the agent asking must not see yet. They never quote message text: describe each message by id and situation only ("004: turning down a shift swap").
+
 Reply with one line: how many purposes you added and how many items of each kind you wrote.
 
 ## Purpose

@@ -13,13 +13,19 @@ Scripts do every mechanical step; each judgment step has a prompt in `prompts/`.
 
 **Commands.** `vp <command>` means `node <skill>/scripts/vp.mjs <command>`, where `<skill>` is the folder holding this file. Each prints one JSON object and exits 1 when it has `ok: false`. `build/` means the build folder chosen in Setup; pass its absolute path as `--build`.
 
+**When a command fails.** If a command returns `ok: false`, stop there: the next step needs its output. Fix what each error names (re-run the subagent whose file is missing, rewrite the file it says is wrong) and run the command again. When only the person can fix it, or `install` reports a problem, tell them in plain words, including any path the error gives, and wait.
+
 **Talking to the person.** Speak as "I": you are the agent that will draft their messages later. At every step say what's happening, why, and what's next, with the time when you know it. Show their own words back to them, and say plainly what's kept. Inside the files things are dev/test sets, claims and evidence; to the person they are "messages I set aside", "what I learned" and "where I saw it". Ask with your question tool (AskUserQuestion in Claude Code): up to 4 options per question, free text through its "Other" choice.
 
-**Subagents.** Per-message steps (scrub, gist, analyze, draft) each run in a fresh subagent, in parallel, so no single context holds every message. Give each one the prompt file's path, its input paths and its output path, and nothing else. If you can't start subagents, do the same steps yourself one message at a time, following the same prompt file.
+**Subagents.** Per-message steps (scrub, gist, analyze, draft), the questions step and the judge each run in a fresh subagent, per-message ones in parallel. Give each one the prompt file's path, its input paths and its output path, and nothing else.
 
-**The blind test stays blind.** Until the person has answered the blind test, you see `build/test/`, `build/runs/blind/` and `build/pairs.json` only through what the commands print (and the header-only `grep` in step 10). Drafters in steps 9 and 10 get `build/profile/` plus one message's channel, audience, purpose and gist: never the real message.
+**The blind test stays blind.** Until the person has answered the blind test, you never see the body of a message that may be in the final test. Before step 2 that is every message, so you open no message body then; after it, `build/test/`, `build/runs/blind/` and `build/pairs.json` reach you only through what the commands print and the header-only `grep` in step 10. Tuning messages (`build/dev/`) reach you only through the judge's report, which describes them without quoting them. Drafters in steps 9 and 10 get `build/profile/` plus one message's channel, audience, purpose and gist: never the real message.
 
-**Their raw messages.** Read their files where they are and write only scrubbed copies. Nothing copies the raw text.
+**File edits go through a subagent.** To change a header field or replace a word in a message file, give a subagent the file path and the exact change ("in `build/scrubbed/004.md`, set `channel: slack`; change nothing else; reply only 'done'"), so you never open the file.
+
+**Without subagents.** If you can't start subagents, do the same steps yourself one at a time, following the same prompt files. Then the test isn't blind: I'd have read the messages set aside for it. Tell the person so before the blind test, and that the score will flatter the profile.
+
+**Their raw messages.** Scrub subagents read the person's files where they are and write only scrubbed copies. Nothing copies the raw text.
 
 ## Setup
 
@@ -71,15 +77,15 @@ Say you're removing names and identifying details before anything is saved, and 
 
 1. `vp intake --input <folder> --build <build>`. If `ok` is false, tell the person each error in plain words, wait while they fix the folder, and run it again. Relay any `warnings`. Keep `missing` (header fields each message lacks) for later in this step.
 2. For each id in `ids`, a subagent follows `prompts/scrub.md`. Input: `<folder>/samples/<id>.md` if that subfolder exists, else `<folder>/<id>.md`. Output: `build/scrubbed/<id>.md`.
-3. `vp leftovers --input <folder> --build <build>`. Each id in `missing` has no scrubbed file yet: scrub it. Each entry in `flags[<id>]` is `{kind, match}` (kind is name, email, url, phone or handle) still present after scrubbing. Show the person the match in its sentence and ask whether it identifies someone or something. If it does, replace it in the scrubbed file with a placeholder as `prompts/scrub.md` describes; if not, leave it.
-4. The check skips the first word of every sentence and line, so read the first words in each scrubbed file and its `context` yourself ("Dana, can you…") and fix any name you find.
-5. If intake's `missing` listed `channel` for a message, ask for it now and add it to that message's scrubbed header: step 2 sets messages aside per channel.
+3. `vp leftovers --input <folder> --build <build>`. Each id in `missing` has no scrubbed file yet: run a scrub subagent for it as in 2. Each entry in `flags[<id>]` is `{kind, match}` (kind is name, email, url, phone or handle) still present after scrubbing. Show the person the `match` and the message id (their own file shows the sentence) and ask whether it identifies someone or something. If it does, have a subagent replace it in `build/scrubbed/<id>.md` with the placeholder `prompts/scrub.md` gives for it; if not, leave it.
+4. The leftovers check skips the first word of every sentence and line, so each scrub subagent checks those itself and its reply lists any first word it replaced or wasn't sure about. Ask the person about each unsure one, by word and message id, and have a subagent make any replacement.
+5. If intake's `missing` listed `channel` for a message, ask for it now and have a subagent add it to that message's scrubbed header: step 2 sets messages aside per channel.
 
 Done when `vp leftovers` shows no `missing`, every remaining flag is one the person called fine, and every scrubbed header has a `channel`.
 
 ### 2. Set messages aside
 
-1. `vp split --build <build>`. It copies training messages to `build/samples/`, tuning messages to `build/dev/` and final-test messages to `build/test/`, and records the assignment in `build/split.json` (`samples`, `dev`, `test` id lists). Relay `warnings` word for word.
+1. `vp split --build <build>`. It copies training messages to `build/samples/`, tuning messages to `build/dev/` and final-test messages to `build/test/`, and records the assignment in `build/split.json` (`samples`, `dev`, `test` id lists). Relay `warnings` word for word. An error saying there are no scrubbed messages means step 1 didn't finish.
 2. For each id in `dev` and `test`, a subagent follows `prompts/gist.md` on `build/dev/<id>.md` or `build/test/<id>.md` and replies with one line. Write them all to `build/gists.json` as `{"<id>": "<gist>"}`.
 
 Tell the person how many messages you set aside, and that you'll use them later to test the profile.
@@ -89,7 +95,7 @@ Tell the person how many messages you set aside, and that you'll use them later 
 1. One subagent follows `prompts/questions.md`. It fills each missing `purpose` in `build/scrubbed/` and writes `build/questions.json`.
 2. Say: "Your messages didn't answer everything. Each question says which message made me ask." Ask every item, up to 4 per question-tool call: the `purpose` item first, then `header` items, then `voice` items. Use an item's `options` when it has them.
 3. Write `build/answers.json`: every item from `build/questions.json` plus `answer`, the person's reply in their own words. Keep any entries already there.
-4. Apply purpose corrections and `header` answers to the headers in `build/scrubbed/<id>.md`, then `vp split --build <build>` to copy the fixed headers into the split folders (the assignment doesn't change).
+4. Have a subagent apply purpose corrections and `header` answers to the headers in `build/scrubbed/<id>.md` (one list of file, field and value; it replies only 'done'), then `vp split --build <build>` to copy the fixed headers into the split folders (the assignment doesn't change).
 
 Done when `grep -L '^channel:' build/scrubbed/*.md` and `grep -L '^audience:' build/scrubbed/*.md` print nothing. Analysis needs both.
 
@@ -120,8 +126,8 @@ Say you're testing the profile on the N messages you set aside for tuning, which
 For round n = 1, 2, 3:
 
 1. `grep -H -E '^(channel|audience|purpose):' build/dev/*.md` gives each message's situation. For each id in `dev`, a fresh subagent follows `prompts/draft.md`, given `build/profile/`, that situation and the id's gist from `build/gists.json`. Output: `build/runs/tune-<n>/drafts/<id>.md`.
-2. `vp compare --build <build> --run <n>` writes `build/runs/tune-<n>/compare.json`. `flaggedCount` counts measures where the drafts drift from the real messages.
-3. Follow `prompts/judge.md`: writes `build/runs/tune-<n>/judge.md`.
+2. `vp compare --build <build> --run <n>` writes `build/runs/tune-<n>/compare.json`. `flaggedCount` counts measures where the drafts drift from the real messages. An error "no draft for dev message <id>" means that drafter failed: run it again.
+3. A fresh subagent follows `prompts/judge.md` and writes `build/runs/tune-<n>/judge.md`, which describes the real messages without quoting them.
 4. If `flaggedCount` is 0 and the judge's "Changes to try" is empty, go to step 10. Otherwise revise: rule wording or choice goes back to step 8; something missed or wrong in what I learned goes back to step 6, then 8. Each change still rests on training messages or answers; the tuning messages only show where to look. When only the person can settle it, ask and add the reply to `build/answers.json` (`"kind": "voice"`, next `Q` id). Then run the next round.
 
 After round 3, go to step 10 with what's left, and tell the person what still differs.
@@ -129,17 +135,17 @@ After round 3, go to step 10 with what's left, and tell the person what still di
 ### 10. Blind test
 
 1. `grep -H -E '^(channel|audience|purpose):' build/test/*.md` prints only those header lines. For each id in `test`, a fresh subagent follows `prompts/draft.md` as in step 9. Output: `build/runs/blind/drafts/<id>.md`.
-2. `vp blind-pairs --build <build>` prints `pairs`, each `{n, situation: {channel, audience, purpose}, A, B}`. One side is the real message; the output doesn't say which.
+2. `vp blind-pairs --build <build>` prints `pairs`, each `{n, situation: {channel, audience, purpose}, A, B}`. One side is the real message; the output doesn't say which. An error "no draft for test message <id>" means that drafter failed: run it again.
 3. Say: "I wrote one message in each pair from your profile. Which is yours? If you can't tell, it's working." Show each pair's situation, then A and B in full, and ask "Which one did you write?" with options A, B and Can't tell.
 4. Write `build/blind-answers.json` as `{"1": "A", "2": "cant-tell", …}`, keyed by `n`, values `A`, `B` or `cant-tell`.
-5. `vp blind-score --build <build>`. Show its `summary` word for word.
+5. `vp blind-score --build <build>`. Show its `summary` word for word. Errors name a pair whose answer is missing or isn't `A`, `B` or `cant-tell`: fix `build/blind-answers.json` (ask again if you need to) and run it again.
 6. Now read `build/pairs.json`: entry i is pair n = i + 1, with its `sample`. For each pair whose `sample` is in `spottedSamples`, ask "What gave it away?" and add the reply to `build/answers.json` as `{"id": "T1", "kind": "blind", "question": "What gave pair <n> away?", "samples": [], "answer": "…"}` (T2, T3, …).
 7. If they spotted any, offer one revision using those notes: step 6, step 8, then one tuning round on the dev messages (the next round number). The blind test runs once per set of messages, so its score stands; tell them a fresh test would need new messages.
 
 ### 11. Review and install
 
 1. Say: "Here's what I learned about how you write, with where I saw each one. Remove anything that's wrong." Show `build/evidence.md` in plain words: each item, how sure I am ("seen in 4 of your messages", "you told me") and an excerpt. Then show `build/profile/SKILL.md`. For each item they remove, drop it from `build/evidence.json`, then rerun `vp evidence` and step 8.
-2. Only when not keeping messages: `vp kept-lines --build <build>` lists `lines` (`{file, line, text}`) in the profile that repeat 6 or more words of their messages. Show each and ask: keep it, or should I paraphrase it? Paraphrase the ones they don't approve (in `build/compile-map.json` too, if it's a rule), rerun `vp compile-check`, then `vp kept-lines` until every line left is approved.
-3. `vp install --build <build>`. Relay any `warnings`. If it refuses because a skill with that name exists that I didn't make, relay its message and ask for another name; set it in `build/options.json`, the profile's frontmatter `name` and its feedback path, rerun `vp compile-check`, and install again.
+2. Only when not keeping messages: `vp kept-lines --build <build>` (it needs `build/profile/`, from step 8) lists `lines` (`{file, line, text}`) in the profile that repeat 6 or more words of their messages. Show each and ask: keep it, or should I paraphrase it? Paraphrase the ones they don't approve (in `build/compile-map.json` too, if it's a rule), rerun `vp compile-check`, then `vp kept-lines` until every line left is approved.
+3. `vp install --build <build>`. Relay any `warnings`. If it fails, relay its error word for word: it says whether the earlier version is unchanged, and when it couldn't put the earlier version back, which folder to move back where. If it refuses because a skill with that name exists that I didn't make, relay its message and ask for another name; set it in `build/options.json`, the profile's frontmatter `name` and its feedback path, rerun `vp compile-check`, and install again.
 4. Tell them where it went (`installedTo`). When keeping messages: "I kept your scrubbed messages in <build> so I can rebuild later; when you correct a draft, I note it in <feedback>." When not: if `buildDeleted` is true, say the working copy of their messages is deleted; otherwise give the path for them to delete.
 5. Say: "Your profile is installed. Try: 'reply to Sam: can't make Thursday'. If a draft doesn't sound like you, say so and I'll adjust." In a cloud or remote session, repeat that the profile may not survive the session.

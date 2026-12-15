@@ -9,7 +9,7 @@ You turn the per-message differences, the measurements and the person's answers 
 - `build/answers.json`: the person's answers, `[{id, kind, question, samples, answer}]`. Kinds `voice`, `feedback` and `blind` are about how they write; `purpose` and `header` items only fixed headers.
 - `build/samples/*.md`: the training messages, to check excerpts against.
 - `build/options.json`: `channels` they write in.
-- On a revision: the current `build/evidence.json` and the latest `build/runs/tune-<n>/judge.md`. The judge points you at what to look for in the training messages; it is never a source of excerpts.
+- On a revision: the current `build/evidence.json` and the latest `build/runs/tune-<n>/judge.md`. The judge describes habits in general terms and points you at what to look for in the training messages; it is never a source of excerpts or wording.
 
 ## Output
 
