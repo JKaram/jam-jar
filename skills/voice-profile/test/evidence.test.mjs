@@ -111,6 +111,46 @@ test('claim ids must be unique and prefixed by category', () => {
   assert.match(wrong.errors.join('\n'), /S1/)
 })
 
+test('rejects inherited property names as sample ids without crashing', () => {
+  for (const sample of ['toString', 'constructor', '__proto__', 'hasOwnProperty']) {
+    const r = verify([claim({ evidence: [{ sample, excerpt: 'x' }] })])
+    assert.equal(r.ok, false, sample)
+    assert.match(r.errors[0], /V1/)
+    assert.match(r.errors[0], new RegExp(sample))
+    assert.match(r.errors[0], /training/)
+  }
+})
+
+test('rejects empty and whitespace-only excerpts', () => {
+  for (const excerpt of ['', '   ', ' \n']) {
+    const r = verify([claim({ evidence: [{ sample: '001', excerpt }] })])
+    assert.equal(r.ok, false, JSON.stringify(excerpt))
+    assert.match(r.errors[0], /V1/)
+    assert.match(r.errors[0], /001/)
+  }
+})
+
+test('malformed evidence returns errors instead of throwing', () => {
+  const check = (evidence, pattern) => {
+    const r = verifyEvidence(evidence, bodies, [])
+    assert.equal(r.ok, false, JSON.stringify(evidence))
+    assert.match(r.errors.join('\n'), pattern)
+  }
+  check(null, /claims/)
+  check({ claims: 'nope' }, /claims.*array/)
+  check({ claims: {} }, /claims.*array/)
+  check({ claims: [null] }, /claim #1.*null/)
+  check({ claims: [claim(), 'x'] }, /claim #2/)
+  check({ claims: [claim({ id: undefined })] }, /claim #1.*missing "id"/)
+  check({ claims: [claim({ category: undefined })] }, /V1.*missing "category"/)
+  check({ claims: [claim({ category: 'constructor' })] }, /V1.*unknown category/)
+  check({ claims: [claim({ evidence: 'text' })] }, /V1.*"evidence" must be an array/)
+  check({ claims: [claim({ evidence: [null] })] }, /V1.*evidence item #1.*null/)
+  check({ claims: [claim({ evidence: [{ sample: '001', excerpt: 42 }] })] }, /V1.*001.*must be a string/)
+  check({ claims: [claim({ evidence: [{ sample: '001' }] })] }, /V1.*001.*must be a string/)
+  check({ claims: [claim({ answers: 'q1' })] }, /V1.*"answers" must be an array/)
+})
+
 test('renders grouped markdown with excerpts', () => {
   const r = verify(
     [
