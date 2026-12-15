@@ -6,7 +6,9 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
-const HERE = path.dirname(fileURLToPath(import.meta.url))
+import { swapIn } from '../skills/build-voice-profile/scripts/commands/install.mjs'
+
+const HERE =path.dirname(fileURLToPath(import.meta.url))
 const VP = path.join(HERE, '../skills/build-voice-profile/scripts/vp.mjs')
 
 function vp(args, home) {
@@ -131,4 +133,65 @@ test('kept mode creates feedback.md once and never overwrites it', () => {
   fs.writeFileSync(fb, 'my notes')
   vp(['install', '--build', build], home)
   assert.equal(fs.readFileSync(fb, 'utf8'), 'my notes')
+})
+
+test('cleanup failure after a successful swap is a warning, not a failure', { skip: process.getuid?.() === 0 }, () => {
+  const { home, build } = setup()
+  assert.equal(vp(['install', '--build', build], home).out.ok, true)
+  const target = path.join(home, 'skills/my-voice')
+  const locked = path.join(target, 'locked')
+  fs.mkdirSync(locked)
+  fs.writeFileSync(path.join(locked, 'f.md'), 'x')
+  fs.chmodSync(locked, 0o555)
+  fs.writeFileSync(path.join(build, 'profile/SKILL.md'), 'new version')
+  try {
+    const { status, out } = vp(['install', '--build', build], home)
+    assert.equal(status, 0)
+    assert.equal(out.ok, true)
+    assert.equal(out.warnings.length, 1)
+    assert.match(out.warnings[0], /safe to delete/)
+    assert.equal(fs.readFileSync(path.join(target, 'SKILL.md'), 'utf8'), 'new version')
+    const left = fs.readdirSync(path.dirname(target)).filter((n) => n !== 'my-voice')
+    assert.equal(left.length, 1)
+    assert.ok(left[0].startsWith('.my-voice.vp-old-'), 'leftover is dot-named')
+  } finally {
+    for (const n of fs.readdirSync(path.join(home, 'skills'))) {
+      const l = path.join(home, 'skills', n, 'locked')
+      if (fs.existsSync(l)) fs.chmodSync(l, 0o755)
+    }
+  }
+})
+
+function swapSetup(failing) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vp-swap-'))
+  const target = path.join(dir, 'my-voice')
+  const staging = path.join(dir, '.my-voice.vp-new-1')
+  const old = path.join(dir, '.my-voice.vp-old-1')
+  fs.mkdirSync(target)
+  fs.mkdirSync(staging)
+  const ops = {
+    renameSync(a, b) {
+      if (failing(a, { staging, old })) throw new Error('disk trouble')
+      return fs.renameSync(a, b)
+    },
+    rmSync: fs.rmSync,
+  }
+  return { target, staging, old, ops }
+}
+
+test('swapIn: rollback failure says where the earlier version is', () => {
+  const { target, staging, old, ops } = swapSetup((a, p) => a === p.staging || a === p.old)
+  const r = swapIn(staging, target, old, 'my-voice', ops)
+  assert.equal(r.ok, false)
+  assert.ok(r.errors[0].includes(old))
+  assert.doesNotMatch(r.errors[0], /unchanged/)
+  assert.ok(fs.existsSync(old))
+})
+
+test('swapIn: failed swap with successful rollback says earlier version is unchanged', () => {
+  const { target, staging, old, ops } = swapSetup((a, p) => a === p.staging)
+  const r = swapIn(staging, target, old, 'my-voice', ops)
+  assert.equal(r.ok, false)
+  assert.match(r.errors[0], /earlier version is unchanged/)
+  assert.ok(fs.existsSync(target))
 })

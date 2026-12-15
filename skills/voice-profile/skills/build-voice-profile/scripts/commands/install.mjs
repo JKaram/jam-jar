@@ -91,6 +91,43 @@ function removeOptOutBuild(build) {
   return true
 }
 
+// Replace target with staging. On failure the earlier version is put back; if that also fails, say where it is.
+export function swapIn(staging, target, old, name, ops = fs) {
+  const replacing = exists(target)
+  if (replacing) {
+    try {
+      ops.renameSync(target, old)
+    } catch (e) {
+      ops.rmSync(staging, { recursive: true, force: true })
+      return { ok: false, errors: [`I couldn't finish installing ${name}, and the earlier version is unchanged: ${e.message}`] }
+    }
+  }
+  try {
+    ops.renameSync(staging, target)
+  } catch (e) {
+    let msg = `I couldn't finish installing ${name}: ${e.message}.`
+    if (replacing) {
+      try {
+        ops.renameSync(old, target)
+        msg += ' The earlier version is unchanged.'
+      } catch {
+        msg += ` I couldn't put the earlier version back. It's now in ${old}, so move it back to ${target} to restore it.`
+      }
+    }
+    ops.rmSync(staging, { recursive: true, force: true })
+    return { ok: false, errors: [msg] }
+  }
+  const warnings = []
+  if (replacing) {
+    try {
+      ops.rmSync(old, { recursive: true, force: true })
+    } catch (e) {
+      warnings.push(`${name} is installed, but I couldn't delete the earlier copy at ${old} (${e.message}). It's safe to delete.`)
+    }
+  }
+  return { ok: true, warnings }
+}
+
 function install(flags) {
   const { build, options } = readOptions(flags)
   const { name, keepSamples } = options
@@ -102,32 +139,26 @@ function install(flags) {
     return { ok: false, errors: [`There's already a skill called ${name} that I didn't make, so I left it alone. Pick another name.`] }
   }
 
-  // Copy beside the target, then swap, so a failure never leaves a half-installed skill.
+  // Copy beside the target (dot-named so a leftover is never loaded as a skill), then swap.
   fs.mkdirSync(path.dirname(target), { recursive: true })
   const tag = `${process.pid}-${Date.now()}`
-  const staging = `${target}.vp-new-${tag}`
-  const old = `${target}.vp-old-${tag}`
+  const staging = path.join(path.dirname(target), `.${path.basename(target)}.vp-new-${tag}`)
+  const old = path.join(path.dirname(target), `.${path.basename(target)}.vp-old-${tag}`)
   try {
     fs.cpSync(profile, staging, {
       recursive: true,
       filter: (src) => keepSamples || path.relative(profile, src).split(path.sep)[0] !== 'examples',
     })
     fs.writeFileSync(path.join(staging, MARKER), JSON.stringify({ name, builtAt: new Date().toISOString() }, null, 2))
-    const replacing = exists(target)
-    if (replacing) fs.renameSync(target, old)
-    try {
-      fs.renameSync(staging, target)
-    } catch (e) {
-      if (replacing) fs.renameSync(old, target)
-      throw e
-    }
-    if (replacing) fs.rmSync(old, { recursive: true, force: true })
   } catch (e) {
     fs.rmSync(staging, { recursive: true, force: true })
     return { ok: false, errors: [`I couldn't finish installing ${name}, and any earlier version is unchanged: ${e.message}`] }
   }
+  const swapped = swapIn(staging, target, old, name)
+  if (!swapped.ok) return swapped
+  const warnings = swapped.warnings
 
-  const result = { ok: true, name, installedTo: target }
+  const result = { ok: true, name, installedTo: target, warnings }
   if (keepSamples) {
     const feedback = path.join(paths.home(), 'voice-profiles', name, 'feedback.md')
     if (!exists(feedback)) {
