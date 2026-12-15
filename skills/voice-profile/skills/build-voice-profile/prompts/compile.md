@@ -38,7 +38,7 @@ You condense the verified claims into the small skill a drafting agent loads eve
 ## Examples
 
 - `## Examples` holds 2–3 very short lines in the person's own words, copied from training message bodies (placeholders kept), each labelled with its situation: `Slack, declining a request: "can't thursday, dentist. could do friday morning if that helps"`. Pick lines that show the top differences at work.
-- `examples/<channel>.md` holds that channel's training messages in full, each under a heading naming its audience and purpose. Training messages only: messages from `build/dev/` or `build/test/` would hand the drafters the answers.
+- `examples/<channel>.md` holds that channel's training messages in full, each under a heading naming its audience and purpose. Where `[NAME]` stands for the person's own name under a sign-off, write `person` instead, so a draft signs with their name rather than a placeholder. Training messages only: messages from `build/dev/` or `build/test/` would hand the drafters the answers.
 
 ## Budget
 
