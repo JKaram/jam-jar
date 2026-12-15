@@ -9,11 +9,11 @@ import { fileURLToPath } from 'node:url'
 const VP = path.join(path.dirname(fileURLToPath(import.meta.url)), '../skills/build-voice-profile/scripts/vp.mjs')
 const HEADER = '---\nchannel: slack\naudience: peer\npurpose: ask\n---\n'
 
-function setup(n, { name = 'my-voice', body = (id) => `message number ${id}`, header = () => HEADER } = {}) {
+function setup(n, { name = 'my-voice', body = (id) => `message number ${id}`, header = () => HEADER, options = {} } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vp-intake-'))
   const input = path.join(root, 'in')
   fs.mkdirSync(input)
-  fs.writeFileSync(path.join(input, 'options.json'), JSON.stringify({ name, keepSamples: true, channels: ['slack'] }))
+  fs.writeFileSync(path.join(input, 'options.json'), JSON.stringify({ name, person: 'Jo', keepSamples: true, channels: ['slack'], ...options }))
   for (let i = 1; i <= n; i++) {
     const id = String(i).padStart(3, '0')
     fs.writeFileSync(path.join(input, `${id}.md`), header(id) + body(id))
@@ -57,6 +57,44 @@ test('intake flags quoted replies', () => {
     assert.equal(out.ok, false)
     assert.match(out.errors.join('\n'), /004/)
   }
+})
+test('intake flags quoted email threads', () => {
+  const threads = [
+    'thanks\n>earlier text',
+    'see below\n\n-----Original Message-----\nFrom: Sam\nhello',
+    'ok\n\nFrom: Sam Smith\nSent: Monday, 5 January 2026 10:00\nTo: Jo\nSubject: hi',
+    'ok\n\nFrom: Sam Smith <sam@example.com>\nTo: Jo\nCc: Al\nSent: Monday\nhi',
+    'ok\n________________________________\nFrom: Sam',
+    'thanks\nOn Mon, Jan 5, 2026 at 10:00 AM Sam Smith <\nsam@example.com> wrote:\nhi',
+  ]
+  for (const quoted of threads) {
+    const { out } = intake(setup(12, { body: (id) => (id === '004' ? quoted : 'fine') }))
+    assert.equal(out.ok, false, quoted)
+    assert.match(out.errors.join('\n'), /004/)
+  }
+})
+test('ordinary lines that look a little like threads pass', () => {
+  for (const body of ['From: the team\nthanks all', 'sent it - 5 > 3', 'a short_line_here']) {
+    const { out } = intake(setup(12, { body: (id) => (id === '004' ? body : 'fine') }))
+    assert.equal(out.ok, true, body)
+  }
+})
+test('intake checks person, keepSamples and channels in options.json', () => {
+  for (const [options, field] of [
+    [{ person: '' }, 'person'], [{ person: 3 }, 'person'], [{ person: undefined }, 'person'],
+    [{ keepSamples: 'no' }, 'keepSamples'], [{ keepSamples: undefined }, 'keepSamples'],
+    [{ channels: 'slack' }, 'channels'], [{ channels: ['slack', 2] }, 'channels'],
+  ]) {
+    const { status, out } = intake(setup(12, { options }))
+    assert.equal(status, 1, JSON.stringify(options))
+    assert.match(out.errors.join('\n'), new RegExp(`"${field}"`))
+  }
+  assert.equal(intake(setup(12, { options: { keepSamples: false, channels: [] } })).status, 0)
+})
+test('the below-10 warning counts messages per channel and audience', () => {
+  const header = (id) => (id <= '005' ? HEADER : id <= '007' ? '---\nchannel: email\naudience: manager\n---\n' : '')
+  const { out } = intake(setup(8, { header }))
+  assert.match(out.warnings[0], /5 slack to peer, 2 email to manager, 1 not labelled yet/)
 })
 test('intake rejects empty body', () => {
   const { out } = intake(setup(12, { body: (id) => (id === '002' ? '  \n' : 'fine') }))
