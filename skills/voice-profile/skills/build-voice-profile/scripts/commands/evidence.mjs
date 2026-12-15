@@ -45,6 +45,8 @@ export function verifyEvidence(evidence, trainingBodies, answerIds) {
       seen.add(c.id)
     }
 
+    if (typeof c.statement !== 'string' || !c.statement.trim()) errors.push(`${where}: "statement" must be a sentence saying how they write`)
+
     const evidenceOk = c.evidence === undefined || Array.isArray(c.evidence)
     const answersOk = c.answers === undefined || Array.isArray(c.answers)
     if (!evidenceOk) errors.push(`${where}: "evidence" must be an array of { sample, excerpt }, got ${typeName(c.evidence)}`)

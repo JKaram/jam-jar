@@ -9,7 +9,7 @@ You remove identifying details from one message so it can be stored. The result 
 ## Output
 
 - `build/scrubbed/<id>.md`: the same file, header and body, with identifying details replaced by placeholders. Write this file and nothing else; the raw text goes nowhere but here, scrubbed.
-- Reply with: how many replacements you made; each first word of a sentence or line (or start of `context`) that you replaced, as `word → placeholder`; and each word you weren't sure about and left in. Words only: leave the message text out of your reply, because the caller must not see it.
+- Reply with: how many replacements you made; each first word of a sentence or line (or start of `context` or `purpose`) that you replaced, as `word → placeholder`; and each word you weren't sure about and left in. Words only: leave the message text out of your reply, because the caller must not see it.
 
 ## What to replace
 
@@ -40,4 +40,4 @@ The person's spelling, typos, capitalisation, punctuation, emoji, spacing and li
 
 ## Final check
 
-Read the first word of every sentence and every line in the body, and the start of `context`. The automatic check that runs after you skips these positions, so a name there ("Dana, can you…", "Thanks Priya") is yours to catch. Then compare your file with the original: the only differences are placeholders.
+Read the first word of every sentence and every line in the body, and the start of `context` and `purpose`. The automatic check that runs after you skips these positions, so a name there ("Dana, can you…", "Thanks Priya") is yours to catch. Then compare your file with the original: the only differences are placeholders.

@@ -149,6 +149,9 @@ test('malformed evidence returns errors instead of throwing', () => {
   check({ claims: [claim({ evidence: [{ sample: '001', excerpt: 42 }] })] }, /V1.*001.*must be a string/)
   check({ claims: [claim({ evidence: [{ sample: '001' }] })] }, /V1.*001.*must be a string/)
   check({ claims: [claim({ answers: 'q1' })] }, /V1.*"answers" must be an array/)
+  check({ claims: [claim({ statement: undefined })] }, /V1.*"statement"/)
+  check({ claims: [claim({ statement: '  ' })] }, /V1.*"statement"/)
+  check({ claims: [claim({ statement: 7 })] }, /V1.*"statement"/)
 })
 
 test('renders grouped markdown with excerpts', () => {

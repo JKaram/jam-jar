@@ -44,10 +44,10 @@ export function leftovers(raw, scrubbed) {
   return flags
 }
 
-// Body plus context header, so a name hiding in either is caught.
+// Body plus the context and purpose headers, so a name hiding in any of them is caught.
 const comparable = (text) => {
   const { header, body } = parseSample(text)
-  return [body, header.context ?? ''].join('\n')
+  return [body, header.context ?? '', header.purpose ?? ''].join('\n')
 }
 
 function run({ input, build }) {

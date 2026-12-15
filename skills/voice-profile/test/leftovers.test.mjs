@@ -57,6 +57,14 @@ test('checks the context header as well as the body', () => {
   assert.deepEqual(out.flags['001'].map((f) => f.match), ['Dana'])
 })
 
+test('checks the purpose header too', () => {
+  const head = (purpose) => `---\nchannel: slack\naudience: peer\npurpose: ${purpose}\n---\n`
+  const d = setup({ '001': head('asking Dana for a review') + 'ok thanks [NAME]', '002': head('ask') + 'hello there' })
+  fs.writeFileSync(path.join(d.input, '001.md'), head('asking Dana for a review') + 'ok thanks Dana')
+  const out = run(d)
+  assert.deepEqual(out.flags['001'].map((f) => f.match), ['Dana'])
+})
+
 test('a ticket ref scrubbed to #[NUMBER] is clean', () => {
   const raw = 'see #412 for the fix, and the auth pr (#418) before Friday'
   assert.deepEqual(leftovers(raw, 'see #[NUMBER] for the fix, and the auth pr (#[NUMBER]) before Friday'), [])
