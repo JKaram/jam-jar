@@ -462,5 +462,5 @@ Manual; Jamie runs it.
 
 - [ ] **Step 1:** Jamie gathers ~20+ real messages into `.local-samples/jamie/samples/` (git-ignored) with headers, plus `options.json`.
 - [ ] **Step 2:** Run the skill end to end, keeping samples.
-- [ ] **Step 3: Exit criterion:** in the terminal blind test, Jamie can't reliably pick out their own messages (`spotted ≤ total / 2`). If not met, use the "what gave it away" notes to fix prompts (not the profile by hand) and re-run with a fresh test split (`vp split --reset --seed <n>`).
+- [ ] **Step 3: Exit criterion:** in the terminal blind test, Jamie can't reliably pick out their own messages (`spotted ≤ total / 2`). If not met, use the "what gave it away" notes to fix prompts (not the profile by hand) and re-test by adding new messages and running a fresh build (a reshuffle would put messages Jamie already saw in review into the test).
 - [ ] **Step 4:** Note the result in `e2e-notes.md` (no message content), then plan phase 2.

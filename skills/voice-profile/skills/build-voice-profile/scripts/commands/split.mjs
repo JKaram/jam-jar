@@ -56,6 +56,22 @@ export function split(samples, seed = 1) {
   return out
 }
 
+// --reset starts the build over from the scrubbed messages: everything made from the old
+// assignment goes, since it may quote messages that now land in the final test.
+const DERIVED = ['runs', 'pairs.json', 'blind-answers.json', 'blind-result.json', 'evidence.json', 'evidence.md',
+  'compile-map.json', 'profile', 'gists.json', 'questions.json', 'answers.json', 'measures.json']
+
+function removeDerived(build) {
+  const removed = []
+  for (const name of DERIVED) {
+    const p = path.join(build, name)
+    if (!fs.lstatSync(p, { throwIfNoEntry: false })) continue
+    fs.rmSync(p, { recursive: true, force: true })
+    removed.push(name)
+  }
+  return removed
+}
+
 function run({ build, seed, reset }) {
   if (typeof build !== 'string') return { ok: false, errors: ['split needs --build <dir>'] }
   const seedNum = seed === undefined ? 1 : Number(seed)
@@ -88,6 +104,7 @@ function run({ build, seed, reset }) {
     warnings = w
   }
 
+  const removed = reset ? removeDerived(build) : []
   const sets = ['samples', 'dev', 'test']
   const missing = sets.flatMap((k) => result[k]).filter((id) => !present.has(id))
   for (const k of sets) {
@@ -98,7 +115,7 @@ function run({ build, seed, reset }) {
     }
   }
   fs.writeFileSync(splitFile, JSON.stringify(result, null, 2) + '\n')
-  return { ok: true, ...result, missing, warnings }
+  return { ok: true, ...result, missing, warnings, removed }
 }
 
 export const commands = { split: run }

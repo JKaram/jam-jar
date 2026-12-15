@@ -136,6 +136,37 @@ test('--reset with a new seed produces a fresh assignment', () => {
   assert.equal(new Set(all(second)).size, 30)
 })
 
+const DERIVED = ['runs', 'pairs.json', 'blind-answers.json', 'blind-result.json', 'evidence.json', 'evidence.md',
+  'compile-map.json', 'profile', 'gists.json', 'questions.json', 'answers.json', 'measures.json']
+
+test('--reset deletes every derived file and folder, and only those', () => {
+  const build = setup(slack(20))
+  vp(build)
+  for (const f of DERIVED) {
+    if (f.includes('.')) fs.writeFileSync(path.join(build, f), '{}')
+    else fs.mkdirSync(path.join(build, f, 'inner'), { recursive: true })
+  }
+  fs.writeFileSync(path.join(build, 'options.json'), '{}')
+  fs.writeFileSync(path.join(build, 'intake.json'), '{}')
+  fs.writeFileSync(path.join(path.dirname(build), 'pairs.json'), 'outside')
+  const { status, out } = vp(build, '--reset', '--seed', '4')
+  assert.equal(status, 0)
+  assert.deepEqual([...out.removed].sort(), [...DERIVED].sort())
+  for (const f of DERIVED) assert.ok(!fs.existsSync(path.join(build, f)), `${f} still there`)
+  assert.deepEqual(fs.readdirSync(build).sort(), ['dev', 'intake.json', 'options.json', 'samples', 'scrubbed', 'split.json', 'test'])
+  assert.ok(fs.existsSync(path.join(path.dirname(build), 'pairs.json')))
+  assert.equal(fs.readdirSync(path.join(build, 'scrubbed')).length, 20)
+})
+
+test('without --reset nothing derived is removed', () => {
+  const build = setup(slack(20))
+  vp(build)
+  fs.writeFileSync(path.join(build, 'answers.json'), '[]')
+  const { out } = vp(build)
+  assert.deepEqual(out.removed, [])
+  assert.ok(fs.existsSync(path.join(build, 'answers.json')))
+})
+
 test('errors without --build or scrubbed folder', () => {
   assert.equal(spawnSync('node', [VP, 'split'], { encoding: 'utf8' }).status, 1)
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'vp-split-'))
