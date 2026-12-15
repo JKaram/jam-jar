@@ -6,9 +6,9 @@ You condense the verified claims into the small skill a drafting agent loads eve
 
 - `<skill>/templates/profile-SKILL.md`: the skeleton to fill (`<skill>` is the folder holding the builder's SKILL.md).
 - `build/evidence.json`: verified claims `{id, category, scope, statement, confidence, evidence, answers?}` and `gaps`.
-- `build/options.json`: `name`, `keepSamples`.
+- `build/options.json`: `name`, `person` (their first name) and `keepSamples`.
 - `build/samples/*.md`: training messages, for examples.
-- From the caller: `person` (their first name), the feedback path and `home`, both absolute.
+- From the caller: the feedback path and `home`, both absolute.
 
 ## Output
 
@@ -19,9 +19,9 @@ You condense the verified claims into the small skill a drafting agent loads eve
 
 ## Filling the template
 
-1. When `keepSamples` is false, first: delete the whole `## Longer drafts` section, and delete the whole sentence starting "Append the agreed change" from Feedback. Create no `examples/`.
+1. When `keepSamples` is false, first: delete the whole `## Longer drafts` section, and delete the whole sentence starting "Append the agreed change" (through "the next rule.") from Feedback. Create no `examples/`.
 2. Replace `{{name}}` with `options.name`, `{{person}}` with `person`, `{{feedbackPath}}` with the feedback path and `{{home}}` with `home`.
-3. Delete every HTML comment (`<!-- … -->`). The checker ignores comment text, so the finished file holds none.
+3. Delete every HTML comment (`<!-- … -->`). The checker rejects a comment or a `{{…}}` left anywhere in the file.
 4. Keep the remaining headings, in order, exactly as the template has them.
 
 ## Rules (the first four sections)

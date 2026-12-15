@@ -44,6 +44,11 @@ export function checkCompiled(skillMd, map, evidence, options) {
   if (!parts) errors.push('SKILL.md must start with frontmatter')
   if (errors.length) return { ok: false, errors, bodyWords: 0 }
 
+  // The compile step fills every {{…}} and deletes every template comment; one left over means
+  // the drafter would read template scaffolding.
+  for (const p of new Set(skillMd.match(/\{\{[^}]*\}\}/g) ?? [])) errors.push(`template placeholder left in SKILL.md: ${p}`)
+  if (skillMd.includes('<!--')) errors.push('HTML comment left in SKILL.md: delete every "<!-- … -->"')
+
   const body = parts.body.replace(/<!--[\s\S]*?-->/g, '')
   const bodyWords = words(body).length
   if (bodyWords > MAX_WORDS) errors.push(`body is ${bodyWords} words; the limit is ${MAX_WORDS}`)

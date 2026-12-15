@@ -119,7 +119,7 @@ For each id in `samples` of `build/split.json`, a subagent follows `prompts/anal
 
 ### 8. Compile the profile
 
-1. Follow `prompts/compile.md`, giving it `person`, the feedback path `<home>/voice-profiles/<name>/feedback.md` and `<home>`, both as absolute paths. It writes `build/profile/SKILL.md`, `build/profile/examples/<channel>.md` (when keeping messages) and `build/compile-map.json`.
+1. Follow `prompts/compile.md`, giving it the feedback path `<home>/voice-profiles/<name>/feedback.md` and `<home>`, both as absolute paths. It writes `build/profile/SKILL.md`, `build/profile/examples/<channel>.md` (when keeping messages) and `build/compile-map.json`.
 2. `vp compile-check --build <build>`. Fix each error in the profile or the map and run it again until `ok` is true.
 
 ### 9. Tune on messages I set aside (up to 3 rounds)

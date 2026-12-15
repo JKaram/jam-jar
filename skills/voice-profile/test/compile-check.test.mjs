@@ -45,9 +45,15 @@ test('fails over 600 words', () => {
   assert.match(r.errors.join('\n'), /600/)
 })
 
-test('html comments do not count toward the word limit', () => {
-  const r = checkCompiled(skill({ extra: `<!-- ${'word '.repeat(700)} -->` }), map, evidence, options)
-  assert.equal(r.ok, true)
+test('a leftover HTML comment or template placeholder is an error', () => {
+  const comment = checkCompiled(skill({ extra: '<!-- Bullets: fill me in -->' }), map, evidence, options)
+  assert.equal(comment.ok, false)
+  assert.match(comment.errors.join('\n'), /<!--/)
+  const placeholder = checkCompiled(skill({ extra: 'Append it to `{{feedbackPath}}`.' }), map, evidence, options)
+  assert.equal(placeholder.ok, false)
+  assert.match(placeholder.errors.join('\n'), /\{\{feedbackPath\}\}/)
+  const inFrontmatter = checkCompiled(skill({ name: '{{name}}' }), map, evidence, {})
+  assert.match(inFrontmatter.errors.join('\n'), /\{\{name\}\}/)
 })
 
 test('fails on an unmapped rule bullet', () => {
@@ -95,6 +101,10 @@ test('template has the exact headings in order and its fixed copy', () => {
   assert.match(TEMPLATE, /\{\{feedbackPath\}\}/)
   assert.match(TEMPLATE, /Never read anything under `\{\{home\}\}\/voice-profiles\/`/)
   assert.match(TEMPLATE, /examples\/<channel>\.md/)
+  // Appending must not need a Read under voice-profiles/: a one-line shell >> is the one exception.
+  const append = TEMPLATE.match(/Append the agreed change[^\n]*?(?<=\.)(?= )/)?.[0] ?? ''
+  assert.match(append, />> "\{\{feedbackPath\}\}"/)
+  assert.match(append, /one exception/)
   assert.doesNotMatch(TEMPLATE, /held-out|claims|evidence/i)
 })
 
