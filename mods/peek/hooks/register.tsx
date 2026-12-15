@@ -31,21 +31,31 @@ function same(a: Worktree | null, b: Worktree | null): boolean {
   )
 }
 
-function isInside(dir: string, root: string): boolean {
-  const base = root.endsWith('/') ? root : `${root}/`
-  if (dir !== root && !dir.startsWith(base)) return false
-  // An agent in a worktree of its own nested under this one isn't working here.
-  return !dir.startsWith(`${base}.claude/worktrees/`)
+/** A path with forward slashes and no trailing one, so Windows and POSIX paths compare alike. */
+function normalize(path: string): string {
+  return path.replace(/\\/g, '/').replace(/\/+$/, '')
 }
 
-/** What to compare against: the remote's copy of the main branch (worktrees start from it), else the local one. */
-async function mainRef(
-  $: EngineInterface,
-  root: string,
-  mainBranch: string,
-  remote: string | null,
-): Promise<string | null> {
-  const refs = remote ? [`${remote}/${mainBranch}`, mainBranch] : [mainBranch]
+/** The last part of a path: the worktree's folder name. */
+export function baseName(path: string): string {
+  return normalize(path).split('/').filter(Boolean).pop() ?? path
+}
+
+export function isInside(dir: string, root: string): boolean {
+  const d = normalize(dir)
+  const r = normalize(root)
+  if (d !== r && !d.startsWith(`${r}/`)) return false
+  // An agent in a worktree of its own nested under this one isn't working here.
+  return !d.startsWith(`${r}/.claude/worktrees/`)
+}
+
+/**
+ * What to compare against: the main branch's upstream (worktrees start from the
+ * remote's copy), else origin's copy, else the local branch. (The working copy's
+ * `remote` is the remote's URL, not its name, so it can't build a ref.)
+ */
+async function mainRef($: EngineInterface, root: string, mainBranch: string): Promise<string | null> {
+  const refs = [`${mainBranch}@{upstream}`, `refs/remotes/origin/${mainBranch}`, mainBranch]
   for (const ref of refs) {
     const found = await $.process
       .run(['git', 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd: root })
@@ -59,9 +69,8 @@ async function commitsAhead(
   $: EngineInterface,
   root: string,
   mainBranch: string | null,
-  remote: string | null,
 ): Promise<number | null> {
-  const base = mainBranch ? await mainRef($, root, mainBranch, remote) : null
+  const base = mainBranch ? await mainRef($, root, mainBranch) : null
   if (!base) return null
 
   const counted = await $.process
@@ -86,13 +95,13 @@ async function look($: EngineInterface): Promise<Worktree | null> {
 
   const [status, ahead, agents] = await Promise.all([
     $.vcs.status({ path: copy.root }).catch(() => null),
-    commitsAhead($, copy.root, copy.defaultBranch, copy.remote),
+    commitsAhead($, copy.root, copy.defaultBranch),
     agentsInside($, copy.root),
   ])
 
   return {
     root: copy.root,
-    name: copy.root.split('/').filter(Boolean).pop() ?? copy.root,
+    name: baseName(copy.root),
     branch: copy.branch,
     changed: status?.changes ? status.changes.length : null,
     ahead,
@@ -101,33 +110,49 @@ async function look($: EngineInterface): Promise<Worktree | null> {
   }
 }
 
-// One refresh at a time: a request that comes in meanwhile runs once after it,
-// so a slower, older look can never land after a newer one.
-let isRefreshing = false
-let isAskedAgain = false
+/**
+ * One conversation's watch on its worktree. Several conversations can be open in
+ * one process, sharing this module, so each keeps its own timer and
+ * one-refresh-at-a-time flags. Refreshes run only from the main loop (session.start,
+ * its timer, main-loop tool calls and turns), whose `session.cwd()` is the
+ * session's directory, never a subagent's.
+ */
+type Watch = {
+  isRefreshing: boolean
+  isAskedAgain: boolean
+  stopTimer: () => void
+}
 
-/** Rereads the worktree and stores what changed. Never throws. */
-async function refresh($: EngineInterface): Promise<void> {
-  if (isRefreshing) {
-    isAskedAgain = true
+const watches = new Map<string, Watch>()
+
+async function watchOf($: EngineInterface): Promise<Watch | undefined> {
+  return watches.get(await $.session.id().catch(() => ''))
+}
+
+/**
+ * Rereads the worktree and stores what changed. Never throws. One refresh at a
+ * time per conversation: a request that comes in meanwhile runs once after it,
+ * so a slower, older look can never land after a newer one.
+ */
+async function refresh($: EngineInterface, watch: Watch): Promise<void> {
+  if (watch.isRefreshing) {
+    watch.isAskedAgain = true
     return
   }
-  isRefreshing = true
+  watch.isRefreshing = true
   try {
     do {
-      isAskedAgain = false
+      watch.isAskedAgain = false
       const seen = await look($)
       // Only write when something moved, so the prompt doesn't redraw every tick.
       if (!same(await read($, current), seen)) await update($, current, () => seen)
-    } while (isAskedAgain)
+    } while (watch.isAskedAgain)
   } catch {
     // Leave the row as it was; the next refresh tries again.
   } finally {
-    isRefreshing = false
+    watch.isRefreshing = false
   }
 }
-
-let stopTimer: (() => void) | null = null
 
 async function openInEditor($: EngineInterface, root: string): Promise<void> {
   const editor = EDITORS[(await read($, settings)).editor]
@@ -191,6 +216,33 @@ export function sentence(worktree: Worktree): string {
 
 // The hover group the short details light up, revealing the sentence.
 const HOVER_SCOPE = 'peek-details'
+// The gap between the button and the sentence.
+const HINT_GAP = '   '
+// Below this much room the sentence isn't worth drawing.
+const MIN_HINT = 12
+
+/**
+ * About how many columns the row takes as it rests: the title, the short details,
+ * the agents part ("· ● 2 agents"), a space, and the button as the terminal frames
+ * it ("[ label ]"). An estimate: it errs wide, so the sentence errs short.
+ */
+export function estimatedWidth(row: {
+  title: string
+  shortText: string
+  agents: string | null
+  buttonLabel: string
+}): number {
+  const agents = row.agents ? ` · ● ${row.agents}`.length : 0
+  return row.title.length + row.shortText.length + agents + 1 + row.buttonLabel.length + 4
+}
+
+/** The hover text that fits in `room` columns: the gap and sentence, cut with … when needed, or null. */
+export function fitSentence(full: string, room: number): string | null {
+  const whole = `${HINT_GAP}${full}`
+  if (whole.length <= room) return whole
+  if (room < HINT_GAP.length + MIN_HINT) return null
+  return `${whole.slice(0, room - 1).trimEnd()}…`
+}
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
@@ -202,21 +254,37 @@ export const register: Register = on => {
     })
     const saved = asSettings(await $.store.get(STORE_KEY).catch(() => null))
     await update($, settings, () => saved)
-    await refresh($)
-    // Catches what happens outside Claude's tool calls: edits in VS Code, commits, agents finishing.
-    // One timer only, even when session.start runs again (a reload, /clear, a resume).
-    stopTimer?.()
-    const timer = $.clock.every(REFRESH_MS, () => void refresh($))
-    stopTimer = () => timer.cancel()
+
+    // One watch per conversation, replaced (old timer stopped) when session.start
+    // runs again for it: a reload or a resume.
+    const id = await $.session.id().catch(() => '')
+    watches.get(id)?.stopTimer()
+    const watch: Watch = { isRefreshing: false, isAskedAgain: false, stopTimer: () => undefined }
+    watches.set(id, watch)
+    await refresh($, watch)
+    // Catches what happens outside Claude's tool calls: edits in your editor, commits, agents finishing.
+    const timer = $.clock.every(REFRESH_MS, () => void refresh($, watch))
+    watch.stopTimer = () => timer.cancel()
     return started
+  })
+
+  on('session.end', async ($, e, next) => {
+    const id = await $.session.id().catch(() => '')
+    watches.get(id)?.stopTimer()
+    watches.delete(id)
+    return next(e)
   })
 
   // Never get in the way of a tool call: its result goes back at once and the
   // row catches up in the background. The .catch hands back the settled result
-  // (it doesn't run the tool again) should anything here throw.
+  // (it doesn't run the tool again) should anything here throw. A subagent's
+  // calls are left to the timer: its hooks see its own directory, not the session's.
   on('tool.call', async ($, e, next) => {
     const result = await next(e)
-    if (WATCHED_TOOLS.has(e.tool)) void refresh($)
+    if (!e.agentId && WATCHED_TOOLS.has(e.tool)) {
+      const watch = await watchOf($)
+      if (watch) void refresh($, watch)
+    }
     return result
   }).catch(($, e, next) => next(e))
 
@@ -242,7 +310,10 @@ export const register: Register = on => {
 
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
-    void refresh($)
+    if (!e.agentId) {
+      const watch = await watchOf($).catch(() => undefined)
+      if (watch) void refresh($, watch)
+    }
     return done
   })
 
@@ -268,19 +339,29 @@ export const register: Register = on => {
     )
     const hasDetails = parts.length > 0 || agentsPart !== null
 
+    const title = `${ICON} ${worktree.name}${worktree.branch ? ` (${worktree.branch})` : ''}`
+    const shortText = parts.length ? ` · ${parts.map(p => p.short).join(' · ')}` : ''
+    const label = `Open in ${editor.name}`
+    const rowWidth = estimatedWidth({
+      title,
+      shortText,
+      agents: agents?.short ?? null,
+      buttonLabel: label,
+    })
+    // The band is bodyColumns wide and clips what goes past it: the sentence gets
+    // what room is left after the row, cut short with … when it needs more.
+    const hint = fitSentence(full, e.props.bodyColumns - rowWidth)
+
     return (
       <Box flexDirection="row">
         {/* Sized to what it holds, so the sentence can sit just past its right edge. */}
         <Box flexDirection="row">
-          <Text dimColor>
-            {ICON} {worktree.name}
-            {worktree.branch ? ` (${worktree.branch})` : ''}
-          </Text>
+          <Text dimColor>{title}</Text>
           {hasDetails ? (
             // Hovering the short details lights the group and reveals the sentence.
             <Box flexDirection="row" hover={{ scope: HOVER_SCOPE }}>
               <Text dimColor hover={{ scope: HOVER_SCOPE, dimColor: false }}>
-                {parts.length ? ` · ${parts.map(p => p.short).join(' · ')}` : ''}
+                {shortText}
               </Text>
               {agentsPart ? <Text dimColor> · </Text> : null}
               {agentsPart}
@@ -290,23 +371,22 @@ export const register: Register = on => {
           {/* Gray at rest, full strength under the pointer: a secondary control. */}
           <Button
             key="open"
-            label={`Open in ${editor.name}`}
+            label={label}
             variant="secondary"
             dimColor
             onPress={() => openInEditor($, worktree.root)}
           />
-          {hasDetails ? (
+          {hasDetails && hint ? (
             // Out of the flow, just past the button: showing it moves nothing.
             <Box
               position="absolute"
-              right={-(full.length + 3)}
-              width={full.length + 3}
+              right={-hint.length}
+              width={hint.length}
               display="none"
               hover={{ scope: HOVER_SCOPE, display: 'flex' }}
             >
               <Text dimColor italic>
-                {'   '}
-                {full}
+                {hint}
               </Text>
             </Box>
           ) : null}

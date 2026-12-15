@@ -2,6 +2,9 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 import type { AgentInfo, AgentStatus, On, ProcessRunResult } from 'claude-code'
 
+import { asSettings } from './editors'
+import { baseName, fitSentence, isInside } from './register'
+
 const ROOT = '/repo/.claude/worktrees/feature'
 
 const ABOVE_PROMPT = {
@@ -14,7 +17,7 @@ const ABOVE_PROMPT = {
     isCollapsed: false,
     isWorking: false,
     maxRows: 4,
-    bodyColumns: 120,
+    bodyColumns: 200,
     scroll: { offset: 0, bodyRows: 4 },
     view: {},
   },
@@ -53,6 +56,7 @@ function world(
   const clock = mock.clock(on)
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('session.cwd', () => ({ value: root }))
+  on('session.id', () => ({ value: 'session-1' }))
   on('vcs.detect', () => ({
     vcs: 'git',
     root,
@@ -60,7 +64,8 @@ function world(
     revision: 'abc123',
     branch: 'worktree-feature',
     defaultBranch: 'main',
-    remote: 'origin',
+    // What git reports: the remote's URL, not its name.
+    remote: 'https://github.com/example/repo.git',
   }))
   on('vcs.status', () =>
     state.gitFails
@@ -348,4 +353,69 @@ test('/peek explains itself, and refuses an editor it does not know', async ($, 
   const ui = await $.ui.mount(ABOVE_PROMPT)
   expect((await ui.find({ type: 'Button', key: 'open' }))?.text).toBe('Open in VS Code')
   await ui.unmount()
+})
+
+test('in a narrow band the sentence is cut to fit, or left out', async ($, on) => {
+  world(on, { changes: 3, ahead: '2' })
+  await $.session.start(START)
+
+  const narrow = async (bodyColumns: number) => {
+    const ui = await $.ui.mount({ ...ABOVE_PROMPT, props: { ...ABOVE_PROMPT.props, bodyColumns } })
+    const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
+    await ui.unmount()
+    return texts.find(t => t.startsWith('   '))
+  }
+  // The row takes about 68 columns here; 90 leaves room for part of the sentence.
+  const cut = await narrow(90)
+  expect(cut?.endsWith('…')).toBe(true)
+  expect((cut ?? '').length).toBeLessThanOrEqual(90 - 68)
+  // 75 leaves too little to be worth drawing.
+  expect(await narrow(75)).toBeUndefined()
+})
+
+test('fitSentence keeps the whole sentence when it fits', () => {
+  expect(fitSentence('3 changed files', 40)).toBe('   3 changed files')
+  expect(fitSentence('3 changed files · 2 commits ahead of main', 20)).toBe('   3 changed files…')
+  expect(fitSentence('3 changed files', 10)).toBeNull()
+})
+
+test('ahead is counted against the main branch upstream, not a URL', async ($, on) => {
+  const { state } = world(on, { ahead: '2' })
+  const counted: string[] = []
+  state.run = argv => {
+    if (argv[1] === 'rev-list') counted.push(argv[3] ?? '')
+    return undefined
+  }
+  await $.session.start(START)
+
+  expect(counted[0]).toBe('main@{upstream}..HEAD')
+})
+
+test("a subagent's tool calls don't refresh the row", async ($, on) => {
+  const { state, clock } = world(on, { changes: 1 })
+  on('tool.call', () => ({ result: 'ok' }))
+  await $.session.start(START)
+
+  state.changes = 4
+  await $.tool.call({ tool: 'Edit', file_path: '/repo/a.ts', old_string: 'a', new_string: 'b', agentId: 'sub-1' })
+  await clock.settle()
+  expect(await rowText($)).toContain('· 1 file ')
+
+  await $.tool.call({ tool: 'Edit', file_path: '/repo/a.ts', old_string: 'a', new_string: 'b' })
+  await clock.settle()
+  expect(await rowText($)).toContain('· 4 files')
+})
+
+test('Windows paths are named and matched like POSIX ones', () => {
+  const root = 'C:\\repo\\.claude\\worktrees\\feat'
+  expect(baseName(root)).toBe('feat')
+  expect(isInside('C:\\repo\\.claude\\worktrees\\feat\\src', root)).toBe(true)
+  expect(isInside('C:\\repo\\.claude\\worktrees\\feat\\.claude\\worktrees\\agent-x', root)).toBe(false)
+  expect(isInside('C:\\repo\\.claude\\worktrees\\feat-other', root)).toBe(false)
+})
+
+test('a stored editor named after an Object method falls back to VS Code', () => {
+  expect(asSettings({ editor: 'constructor' })).toEqual({ editor: 'vscode' })
+  expect(asSettings({ editor: 'toString' })).toEqual({ editor: 'vscode' })
+  expect(asSettings({ editor: 'zed' })).toEqual({ editor: 'zed' })
 })

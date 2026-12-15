@@ -20,7 +20,8 @@ export const EDITOR_IDS = Object.keys(EDITORS) as EditorId[]
 export const DEFAULT_SETTINGS: PeekSettings = { editor: 'vscode' }
 
 function isEditorId(value: unknown): value is EditorId {
-  return typeof value === 'string' && value in EDITORS
+  // Own keys only: `in` would also accept "constructor", "toString" and the like.
+  return typeof value === 'string' && Object.hasOwn(EDITORS, value)
 }
 
 /** What the store held, made safe: anything unrecognised falls back to the defaults. */
