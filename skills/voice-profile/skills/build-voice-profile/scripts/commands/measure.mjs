@@ -39,6 +39,13 @@ function lineForm(lines, index) {
   return form && form.split(' ').length <= TOP ? form : NONE
 }
 
+// In "Thanks,\n[NAME]" the last line is the signature; the sign-off is the short line before it
+// that ends with a comma. Otherwise the sign-off is the last line.
+function signoffIndex(lines) {
+  const last = lines.length - 1
+  return last >= 2 && lines[last - 1].endsWith(',') && lines[last].split(/\s+/).length <= TOP ? last - 1 : last
+}
+
 function topForms(forms, n) {
   const counts = new Map()
   for (const f of forms) counts.set(f, (counts.get(f) ?? 0) + 1)
@@ -79,7 +86,7 @@ export function measure(rawBodies) {
     multi_paragraph_rate: rate((b) => /\n[ \t]*\n/.test(b.trim())),
     bullet_rate: rate((b) => BULLET_LINE.test(b)),
     greetings: topForms(lineSets.map((l) => (l.length ? lineForm(l, 0) : NONE)), n),
-    signoffs: topForms(lineSets.map((l) => (l.length ? lineForm(l, l.length - 1) : NONE)), n),
+    signoffs: topForms(lineSets.map((l) => (l.length ? lineForm(l, signoffIndex(l)) : NONE)), n),
   }
 }
 

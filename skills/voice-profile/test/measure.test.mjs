@@ -53,9 +53,18 @@ test('greeting and signoff forms', () => {
   const m = measure(['Hi [NAME],\nAttached.\nThanks,\nJ', 'Hi [NAME],\nDone.\nThanks,\nJ', 'just one line'])
   assert.deepEqual(m.greetings[0], { form: 'hi', rate: 2 / 3 })
   assert.deepEqual(m.greetings[1], { form: '(none)', rate: 1 / 3 })
-  assert.deepEqual(m.signoffs[0], { form: 'j', rate: 2 / 3 })
+  assert.deepEqual(m.signoffs[0], { form: 'thanks', rate: 2 / 3 })
   const two = measure(['Hi [NAME],\nAttached.\nThanks,\nJ', 'Hi [NAME],\nDone.\nThanks,\nJ'])
   assert.deepEqual(two.greetings[0], { form: 'hi', rate: 1 })
+})
+
+test('a name line after "<sign-off>," is not the sign-off, scrubbed or not', () => {
+  const m = measure(['Done.\n\nThanks,\n[NAME]', 'Done.\n\nBest regards,\nTam Smith', 'ok\ncheers'])
+  assert.deepEqual(m.signoffs, [
+    { form: 'best regards', rate: 1 / 3 },
+    { form: 'cheers', rate: 1 / 3 },
+    { form: 'thanks', rate: 1 / 3 },
+  ])
 })
 
 test('long first line is not a greeting; top 3 only', () => {
@@ -118,5 +127,5 @@ test('CRLF bodies measure the same as LF', () => {
   assert.deepEqual(measure(crlf), measure(lf))
   assert.equal(measure(crlf).multi_paragraph_rate, 1)
   assert.deepEqual(measure(crlf).greetings[0], { form: 'hi', rate: 1 })
-  assert.deepEqual(measure(crlf).signoffs[0], { form: 'j', rate: 1 })
+  assert.deepEqual(measure(crlf).signoffs[0], { form: 'thanks', rate: 1 })
 })
