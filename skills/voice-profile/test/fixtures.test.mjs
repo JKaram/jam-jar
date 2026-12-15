@@ -6,6 +6,9 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
+import { parseSample } from '../skills/build-voice-profile/scripts/lib/frontmatter.mjs'
+import { PLACEHOLDER } from '../skills/build-voice-profile/scripts/lib/text.mjs'
+
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const VP = path.join(HERE, '../skills/build-voice-profile/scripts/vp.mjs')
 const FIXTURES = path.join(HERE, '../fixtures')
@@ -35,6 +38,26 @@ for (const voice of VOICES) {
     const { out } = vp('leftovers', '--input', input, '--build', build)
     assert.deepEqual(out.flags, {})
     assert.deepEqual(out.missing, [])
+  })
+
+  test(`${voice} samples hold the mechanical quirks listed in EXPECTED.md`, () => {
+    const dir = path.join(input, 'samples')
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.md'))) {
+      const { header, body } = parseSample(fs.readFileSync(path.join(dir, f), 'utf8'))
+      const text = body.trim()
+      const where = `${voice}/${f}`
+      if (voice === 'terse-tam') {
+        if (header.channel === 'slack') {
+          assert.ok(!/\p{Lu}/u.test(text.replace(PLACEHOLDER, '')), `${where} has uppercase`)
+          assert.ok(!/^(hi|hello|hey|dear|good morning)\b/i.test(text), `${where} opens with a greeting`)
+        } else assert.ok(text.endsWith('Thanks,\nTam'), `${where} sign-off`)
+        assert.ok(text.includes(' - '), `${where} has no spaced hyphen`)
+      } else {
+        if (header.channel === 'email') assert.ok(text.endsWith('Kind regards,\nFran'), `${where} sign-off`)
+        assert.ok(/^(Hi|Hello)\b/.test(text), `${where} has no greeting`)
+        assert.ok(!/n't|'ll|'re|'ve|'m\b|'d\b|\b(it|that|there)'s\b/i.test(text), `${where} has a contraction`)
+      }
+    }
   })
 
   test(`${voice} has an EXPECTED.md with checkable quirks`, () => {
