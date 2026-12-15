@@ -36,8 +36,12 @@ function world(
     ahead?: string
     agents?: Agent[]
     gitFails?: boolean
+    /** What the store holds from an earlier session, e.g. { settings: { editor: 'zed' } }. */
+    stored?: Record<string, unknown>
   } = {},
 ) {
+  mock.store(on, opts.stored ?? {})
+  on('command.register', () => ({ value: { command: 'peek' } }))
   // Tests may change these between refreshes.
   const state = {
     changes: opts.changes ?? 0,
@@ -128,7 +132,7 @@ test('a worktree shows its changes, commits ahead and agents at work', async ($,
   await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
 
   const { text, pulse } = await row($)
-  expect(text).toBe('⎇ feature (worktree-feature) · ● 3 changed · ↑2 ·  ')
+  expect(text).toBe('⎇ feature (worktree-feature) · 3 changed files · 2 commits ahead of main ·  ')
   expect(pulse).toContain('2 agents here')
 })
 
@@ -157,7 +161,14 @@ test('a clean worktree level with main says only that', async ($, on) => {
   world(on)
   await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
 
-  expect(await rowText($)).toBe('⎇ feature (worktree-feature) · clean ')
+  expect(await rowText($)).toBe('⎇ feature (worktree-feature) · no changed files ')
+})
+
+test('one file and one commit read in the singular', async ($, on) => {
+  world(on, { changes: 1, ahead: '1' })
+  await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+
+  expect(await rowText($)).toBe('⎇ feature (worktree-feature) · 1 changed file · 1 commit ahead of main ')
 })
 
 test('one agent is counted in the singular', async ($, on) => {
@@ -230,28 +241,28 @@ test('edits refresh the row; reads do not', async ($, on) => {
   const { state, clock } = world(on, { changes: 1 })
   on('tool.call', () => ({ result: 'ok' }))
   await $.session.start(START)
-  expect(await rowText($)).toContain('● 1 changed')
+  expect(await rowText($)).toContain('· 1 changed file ')
 
   state.changes = 4
   await $.tool.call({ tool: 'Read', file_path: '/repo/a.ts' })
   await clock.settle()
-  expect(await rowText($)).toContain('● 1 changed')
+  expect(await rowText($)).toContain('· 1 changed file ')
 
   await $.tool.call({ tool: 'Edit', file_path: '/repo/a.ts', old_string: 'a', new_string: 'b' })
   await clock.settle()
-  expect(await rowText($)).toContain('● 4 changed')
+  expect(await rowText($)).toContain('· 4 changed files')
 })
 
 test('the row catches up every 5 seconds', async ($, on) => {
   const { state, clock } = world(on, { changes: 1 })
   await $.session.start(START)
-  expect(await rowText($)).toContain('● 1 changed')
+  expect(await rowText($)).toContain('· 1 changed file ')
 
   state.changes = 2
   await clock.advance(4000)
-  expect(await rowText($)).toContain('● 1 changed')
+  expect(await rowText($)).toContain('· 1 changed file ')
   await clock.advance(1000)
-  expect(await rowText($)).toContain('● 2 changed')
+  expect(await rowText($)).toContain('· 2 changed files')
 })
 
 test('while a survey is up the mod draws nothing of its own', async ($, on) => {
@@ -266,4 +277,62 @@ test('while a survey is up the mod draws nothing of its own', async ($, on) => {
   const text = (await ui.findAll({ type: 'Text' })).map(t => t.text).join('')
   await ui.unmount()
   expect(text).toBe('engine')
+})
+
+/** Runs `/peek <args>` as if typed at the prompt. */
+const peek = ($: Engine, args: string) =>
+  $.command.run({
+    command: 'peek',
+    args,
+    origin: { kind: 'composer' },
+    presentation: { isFullscreen: false, columns: 120 },
+  })
+
+test('/peek editor zed switches the button to Zed and remembers it', async ($, on) => {
+  const { state } = world(on)
+  const runs: string[][] = []
+  on('ui.toast', () => ({ value: undefined }))
+  state.run = argv => {
+    if (argv[0] === 'zed') {
+      runs.push([...argv])
+      return ran(0)
+    }
+    return undefined
+  }
+  await $.session.start(START)
+
+  const answer = await peek($, 'editor zed')
+  expect(answer.text).toContain('Zed')
+
+  const ui = await $.ui.mount(ABOVE_PROMPT)
+  expect((await ui.find({ type: 'Button', key: 'open' }))?.text).toBe('Open in Zed')
+  await ui.press({ key: 'open' })
+  expect(runs).toEqual([['zed', '--new', ROOT]])
+  await ui.unmount()
+})
+
+test('a saved editor is used from the start of the next session', async ($, on) => {
+  world(on, { stored: { settings: { editor: 'cursor' } } })
+  await $.session.start(START)
+
+  const ui = await $.ui.mount(ABOVE_PROMPT)
+  expect((await ui.find({ type: 'Button', key: 'open' }))?.text).toBe('Open in Cursor')
+  await ui.unmount()
+})
+
+test('/peek explains itself, and refuses an editor it does not know', async ($, on) => {
+  // A value it can't read falls back to VS Code.
+  world(on, { stored: { settings: { editor: 'nano' } } })
+  await $.session.start(START)
+
+  const shown = await peek($, '')
+  expect(shown.text).toContain('VS Code')
+  expect(shown.text).toContain('/peek editor')
+
+  const refused = await peek($, 'editor notepad')
+  expect(refused.text).toContain('Usage: /peek editor vscode|cursor|zed')
+
+  const ui = await $.ui.mount(ABOVE_PROMPT)
+  expect((await ui.find({ type: 'Button', key: 'open' }))?.text).toBe('Open in VS Code')
+  await ui.unmount()
 })

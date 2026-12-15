@@ -25,7 +25,7 @@ In the desktop app: click **+** next to the prompt box → **Plugins** → **Add
 | Name | Kind | What it does |
 | --- | --- | --- |
 | `jam-session` | mod | Catches long, rambling prompts (great with `/voice`) and rewrites them as a goal line plus only the sections that apply (Context · Requirements · Done when), for you to review. Toggle with `/jamsession`. |
-| `peek` | mod | When you're in a git worktree, shows which one above the prompt: its branch, files changed, commits ahead of main and agents at work there, with an **Open in VS Code** button. |
+| `peek` | mod | When you're in a git worktree, shows which one above the prompt: its branch, files changed, commits ahead of main and agents at work there, with a button that opens it in VS Code, Cursor or Zed (pick with `/peek editor`). |
 
 ## Layout
 

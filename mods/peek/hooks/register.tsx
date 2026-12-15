@@ -1,10 +1,16 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Worktree } from '../types'
+import type { PeekSettings, Worktree } from '../types'
+import { DEFAULT_SETTINGS, EDITORS, EDITOR_IDS, asSettings, parseCommand } from './editors'
+
+const COMMAND = 'peek'
+const STORE_KEY = 'settings'
 
 // What the row shows. Bump the shape tag when Worktree's fields change.
-const current = atom({ plugin: 'peek', key: 'worktree' } as const, null, { shape: 'worktree-2' })
+const current = atom({ plugin: 'peek', key: 'worktree' } as const, null, { shape: 'worktree-3' })
+// The person's choices, kept across sessions in $.store and mirrored here for drawing.
+const settings = atom({ plugin: 'peek', key: 'settings' } as const, DEFAULT_SETTINGS, { shape: 'settings-1' })
 
 // Tools that can change files, or start an agent that might.
 const WATCHED_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit', 'Bash', 'Agent'])
@@ -18,6 +24,7 @@ function same(a: Worktree | null, b: Worktree | null): boolean {
     a.branch === b.branch &&
     a.changed === b.changed &&
     a.ahead === b.ahead &&
+    a.mainBranch === b.mainBranch &&
     a.agents === b.agents
   )
 }
@@ -87,6 +94,7 @@ async function look($: EngineInterface): Promise<Worktree | null> {
     branch: copy.branch,
     changed: status?.changes ? status.changes.length : null,
     ahead,
+    mainBranch: copy.defaultBranch,
     agents,
   }
 }
@@ -119,24 +127,39 @@ async function refresh($: EngineInterface): Promise<void> {
 
 let stopTimer: (() => void) | null = null
 
-async function openInVSCode($: EngineInterface, root: string): Promise<void> {
-  const viaCli = await $.process.run(['code', '--new-window', root]).catch(() => null)
+async function openInEditor($: EngineInterface, root: string): Promise<void> {
+  const editor = EDITORS[(await read($, settings)).editor]
+
+  const viaCli = await $.process.run([...editor.cli, root]).catch(() => null)
   if (viaCli?.exitCode === 0) return
 
-  // `code` isn't on PATH: fall back to macOS's open.
-  const viaOpen = await $.process.run(['open', '-a', 'Visual Studio Code', root]).catch(() => null)
+  // The editor's command isn't on PATH: fall back to macOS's open.
+  const viaOpen = await $.process.run(['open', '-a', editor.app, root]).catch(() => null)
   if (viaOpen?.exitCode === 0) return
 
-  $.ui.toast(`Couldn't open VS Code at ${root}`)
+  $.ui.toast(`Couldn't open ${editor.name} at ${root}`)
 }
 
-/** The parts after the name, e.g. ["● 3 changed", "↑2", "2 agents here"]. */
+async function saveSettings($: EngineInterface, next: PeekSettings): Promise<void> {
+  await update($, settings, () => next)
+  await $.store.set(STORE_KEY, next)
+}
+
+function count(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`
+}
+
+/** The parts after the name, e.g. ["3 changed files", "2 commits ahead of main"]. */
 export function details(worktree: Worktree): string[] {
   const parts: string[] = []
   if (worktree.changed !== null) {
-    parts.push(worktree.changed === 0 ? 'clean' : `● ${worktree.changed} changed`)
+    parts.push(
+      worktree.changed === 0 ? 'no changed files' : count(worktree.changed, 'changed file', 'changed files'),
+    )
   }
-  if (worktree.ahead) parts.push(`↑${worktree.ahead}`)
+  if (worktree.ahead) {
+    parts.push(`${count(worktree.ahead, 'commit', 'commits')} ahead of ${worktree.mainBranch ?? 'main'}`)
+  }
   return parts
 }
 
@@ -149,6 +172,13 @@ export function agentsText(worktree: Worktree): string | null {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
+    await $.command.register({
+      name: COMMAND,
+      description: 'Show or change which editor peek opens worktrees in',
+      argumentHint: `[editor ${EDITOR_IDS.join('|')}]`,
+    })
+    const saved = asSettings(await $.store.get(STORE_KEY).catch(() => null))
+    await update($, settings, () => saved)
     await refresh($)
     // Catches what happens outside Claude's tool calls: edits in VS Code, commits, agents finishing.
     // One timer only, even when session.start runs again (a reload, /clear, a resume).
@@ -167,6 +197,26 @@ export const register: Register = on => {
     return result
   }).catch(($, e, next) => next(e))
 
+  on('command.run', { command: COMMAND }, async ($, e) => {
+    const cmd = parseCommand(e.args)
+
+    if (cmd.kind === 'error') return { text: cmd.message, isTextDisplayOnly: true }
+
+    if (cmd.kind === 'show') {
+      const { editor } = await read($, settings)
+      const choices = EDITOR_IDS.map(id => (id === editor ? `${id} (current)` : id)).join(', ')
+      return {
+        text: `peek opens worktrees in ${EDITORS[editor].name}. Change it with /peek editor <${EDITOR_IDS.join('|')}>. Choices: ${choices}.`,
+        isTextDisplayOnly: true,
+      }
+    }
+
+    await saveSettings($, { editor: cmd.editor })
+    const text = `peek now opens worktrees in ${EDITORS[cmd.editor].name}.`
+    $.ui.toast(text)
+    return { text, isTextDisplayOnly: true }
+  })
+
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
     void refresh($)
@@ -181,6 +231,7 @@ export const register: Register = on => {
 
     const elements = $.ui.resolve(e)
     const { Box, Button, Text } = elements
+    const editor = EDITORS[(await read($, settings)).editor]
     const parts = details(worktree)
     const agents = agentsText(worktree)
 
@@ -198,19 +249,17 @@ export const register: Register = on => {
           ⎇ {worktree.name}
           {worktree.branch ? ` (${worktree.branch})` : ''}
         </Text>
-        <Text color={worktree.changed ? 'yellow' : undefined} dimColor={!worktree.changed}>
-          {parts.length ? ` · ${parts.join(' · ')}` : ''}
-        </Text>
+        <Text dimColor>{parts.length ? ` · ${parts.join(' · ')}` : ''}</Text>
         {agentsPart ? <Text dimColor> · </Text> : null}
         {agentsPart}
         <Text> </Text>
         {/* Gray at rest, full strength under the pointer: a secondary control. */}
         <Button
           key="open"
-          label="Open in VS Code"
+          label={`Open in ${editor.name}`}
           variant="secondary"
           dimColor
-          onPress={() => openInVSCode($, worktree.root)}
+          onPress={() => openInEditor($, worktree.root)}
         />
       </Box>
     )

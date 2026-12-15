@@ -1,7 +1,7 @@
 {
   "name": "peek",
-  "version": "0.4.0",
-  "description": "Shows the session's worktree above the prompt (files changed, commits ahead of main, agents at work) with a button that opens it in VS Code.",
+  "version": "0.5.0",
+  "description": "Shows the session's worktree above the prompt (files changed, commits ahead of main, agents at work) with a button that opens it in VS Code, Cursor or Zed.",
   "author": { "name": "Jamie" },
   "license": "MIT",
   "types": "./types/index.d.ts"

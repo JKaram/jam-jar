@@ -15,7 +15,7 @@
     {
       "name": "peek",
       "source": "./mods/peek",
-      "description": "Shows the session's worktree above the prompt (files changed, commits ahead of main, agents at work) with a button that opens it in VS Code."
+      "description": "Shows the session's worktree above the prompt (files changed, commits ahead of main, agents at work) with a button that opens it in VS Code, Cursor or Zed."
     }
   ]
 }
