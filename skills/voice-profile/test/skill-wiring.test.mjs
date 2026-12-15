@@ -34,21 +34,59 @@ test('every prompts/*.md named in SKILL.md exists, and every prompt file is name
   }
 })
 
-// The main agent must never read a set-aside body: each SKILL.md line naming build/dev/ or build/test/
-// hands it to a subagent, reads headers only, describes split, or is the blind-test ground rule.
-test('SKILL.md only reaches build/dev/ and build/test/ through subagents or header-only grep', () => {
-  const HEADER_GREP = "grep -H -E '^(channel|audience|purpose):'"
-  const lines = read(path.join(SKILL_DIR, 'SKILL.md')).split('\n').filter((l) => /build\/(dev|test)\//.test(l))
-  assert.ok(lines.length > 0)
-  for (const line of lines) {
-    assert.ok(
-      /subagent/.test(line) || line.includes(HEADER_GREP) || line.includes('`vp split') || line.startsWith('**The blind test stays blind.**'),
-      `SKILL.md line may have the main agent read set-aside messages: ${line}`,
-    )
-    for (const grep of line.match(/`grep [^`]*`/g) ?? []) {
-      assert.ok(grep.startsWith('`' + HEADER_GREP), `grep over set-aside messages must be header-only: ${grep}`)
+// The main agent must never read a message body that may be in a blind test. Each sentence of
+// SKILL.md naming one of these paths must, on its own:
+//  - hand the file to a subagent (the word "subagent" comes before the first path), or
+//  - be the "Output:" target of a subagent step, or
+//  - describe what a `vp` command does (the sentence starts with it), or
+//  - reach the files only through a header-only grep or `grep -L` (file names only),
+// and never tell the main agent to read, open or show one. The blind-test ground rule is exempt, and
+// once `vp blind-score` has run, the blind-test files (test/, runs/blind, pairs.json) are free to read.
+const SENSITIVE = /build\/(?:dev|test|scrubbed)\/|pairs\.json|runs\/blind/
+const AFTER_SCORE_FREE = /build\/test\/|pairs\.json|runs\/blind/
+const HEADER_GREP = "grep -H -E '^(channel|audience|purpose):'"
+const SAFE_GREP = (g) => g.startsWith('`' + HEADER_GREP) || g.startsWith('`grep -L ')
+
+function sentenceProblem(sentence) {
+  const withoutGreps = sentence.replace(/`grep [^`]*`/g, (g) => (SAFE_GREP(g) ? '`grep`' : g))
+  const at = withoutGreps.search(SENSITIVE)
+  if (at < 0) return null
+  if (/\b(?:read|open|show|cat)\b/i.test(withoutGreps.slice(0, at))) return 'tells the main agent to read a set-aside file'
+  if (withoutGreps.slice(0, at).includes('subagent')) return null
+  if (/^Output: /.test(sentence) || /^(?:\d+\. )?`vp [a-z-]+/.test(sentence)) return null
+  return 'reaches a set-aside file without a subagent, a vp command or a header-only grep'
+}
+
+function blindLeaks(markdown) {
+  const leaks = []
+  let scored = false
+  for (const line of markdown.split('\n')) {
+    if (line.startsWith('**The blind test stays blind.**')) continue
+    for (const sentence of line.split(/(?<=\.)\s+/)) {
+      const problem = scored && !SENSITIVE.test(sentence.replace(new RegExp(AFTER_SCORE_FREE, 'g'), '')) ? null : sentenceProblem(sentence)
+      if (problem) leaks.push(`${problem}: ${sentence}`)
+      if (sentence.includes('`vp blind-score')) scored = true
     }
   }
+  return leaks
+}
+
+test('the blind-test check catches lines that would leak a set-aside message', () => {
+  for (const bad of [
+    'Read `build/test/001.md` to check its tone.',
+    'A subagent writes `build/runs/blind/drafts/1.md`. Then open `build/runs/blind/drafts/1.md` and fix it.',
+    'Check `build/dev/004.md` for typos.',
+    '`grep -h . build/scrubbed/*.md` shows every message.',
+    'Show the person `build/pairs.json` before they answer.',
+  ]) assert.notDeepEqual(blindLeaks(bad), [], bad)
+  assert.deepEqual(blindLeaks('`vp blind-score --build x`. Now read `build/pairs.json`.'), [])
+  assert.notDeepEqual(blindLeaks('`vp blind-score --build x`. Now read `build/dev/001.md`.'), [])
+})
+
+test('SKILL.md only reaches set-aside messages through subagents, vp commands or header-only grep', () => {
+  const md = read(path.join(SKILL_DIR, 'SKILL.md'))
+  assert.ok(md.split('\n').filter((l) => SENSITIVE.test(l)).length > 5)
+  assert.deepEqual(blindLeaks(md), [])
 })
 
 test('every prompt names an output path under build/', () => {
