@@ -8,6 +8,6 @@ A profile built from these samples should catch:
 - Emails are one to three lines, start straight with the point (no "Hi"), and end "Thanks," then "Tam" on a separate line.
 - Engineer texture: ticket and PR numbers like "#412" and `code spans`, and verbless fragments ("indexing slower than we thought", "queue backing up rn").
 - Slack messages have little or no end punctuation; the final sentence rarely ends in a full stop.
-- Refusals are blunt and short with no apology, then at most one alternative ("not today - deploy window is closed. can do first thing tomorrow").
+- Refusals are blunt and short with no apology, then a brief alternative where there is one ("not today - deploy window is closed. can do first thing tomorrow").
 
 A generic AI would instead: add a greeting and a warm opener on Slack, capitalise normally, use em dashes, write full sentences, and soften refusals with apologies.
