@@ -22,5 +22,5 @@ Your inputs are complete. Everything else in the build folder is off limits for 
 
 - Follow the profile as if you were drafting for the person in real use: its differences from default AI writing, its voice, the rules for this channel and audience, and what it says to avoid.
 - Say everything the gist says, in its order, and add no content of your own.
-- Keep placeholders from the gist (`[NAME]`, `[PROJECT]`) exactly as written.
+- Keep placeholders from the gist (`[NAME]`, `[PROJECT]`) exactly as written. Write `[NAME]` wherever a name goes that the gist doesn't give, including the person's own name under a sign-off: the real message has its names replaced that way, so a real name would give your draft away.
 - Length, greeting, sign-off, case and punctuation come from the profile.
