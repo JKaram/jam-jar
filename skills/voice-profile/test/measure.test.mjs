@@ -59,7 +59,7 @@ test('greeting and signoff forms', () => {
 })
 
 test('a name line under the sign-off is the signature, whatever the sign-off ends with', () => {
-  const m = measure(['Done.\n\nThanks,\n[NAME]', 'Done.\n\nBest regards,\nTam Smith', 'Done.\n\nThanks\n[NAME]', 'Done.\n\nThanks!\nTam', 'Done.\nCheers,\nJ.'])
+  const m = measure(['Done.\n\nThanks,\n[NAME]', 'Done.\n\nBest regards,\n[NAME] [NAME]', 'Done.\n\nThanks\n[NAME]', 'Done.\n\nThanks!\n- [NAME]', 'Done.\nCheers,\nJ.'])
   assert.deepEqual(m.signoffs, [
     { form: 'thanks', rate: 3 / 5 },
     { form: 'best regards', rate: 1 / 5 },
@@ -73,6 +73,25 @@ test('the sign-off is the last line when that line is not a name', () => {
     { form: 'cheers', rate: 3 / 4 },
     { form: 'green', rate: 1 / 4 },
   ])
+})
+
+test('short Slack lines are never read as a signature', () => {
+  const m = measure(['will do\nOK', 'yep, on it\nDone.', 'np\nThanks Tam', 'looked at it\nLGTM'])
+  assert.deepEqual(m.signoffs.map((s) => s.form).sort(), ['done', 'lgtm', 'ok'])
+  assert.deepEqual(measure(['np\nThanks Tam']).signoffs, [{ form: 'thanks tam', rate: 1 }])
+  assert.deepEqual(measure(['will do\nOK']).signoffs, [{ form: 'ok', rate: 1 }])
+  assert.deepEqual(measure(['looked at it\nLGTM']).signoffs, [{ form: 'lgtm', rate: 1 }])
+  assert.deepEqual(measure(['yep, on it\nDone.']).signoffs, [{ form: 'done', rate: 1 }])
+})
+
+test('a lone initial or a dash and placeholder is a signature line', () => {
+  assert.deepEqual(measure(['ok\nthanks\nJ']).signoffs, [{ form: 'thanks', rate: 1 }])
+  assert.deepEqual(measure(['ok\ncheers\n— [NAME]']).signoffs, [{ form: 'cheers', rate: 1 }])
+})
+
+test('indented bullets and arithmetic are not spaced hyphens', () => {
+  const m = measure(['list:\n  - one\n  - two', 'it went 5 - 3', 'sure - np'])
+  assert.equal(m.spaced_hyphen_rate, 1 / 3)
 })
 
 test('long first line is not a greeting; top 3 only', () => {

@@ -7,7 +7,10 @@ const NONE = '(none)'
 const EMOJI = /\p{Extended_Pictographic}/u
 const CONTRACTION = /^\p{L}+'(?:t|s|re|ve|ll|d|m)$/iu // "'s" also matches possessives; accepted noise
 const BULLET_LINE = /^\s*(?:[-*•]|\d+[.)])\s+\S/m
-const SPACED_HYPHEN = /[ \t]-[ \t]/
+// A hyphen with a space each side and text on both sides, so indented "  - item" bullets don't
+// count; "5 - 3" (a digit each side) is arithmetic, not a dash.
+const SPACED_HYPHEN = /(\S)[ \t]-[ \t](\S)/g
+const hasSpacedHyphen = (b) => [...b.matchAll(SPACED_HYPHEN)].some(([, l, r]) => !(/\d/.test(l) && /\d/.test(r)))
 const TOP = 3
 
 // Percentiles use linear interpolation between order statistics (the "type 7" method):
@@ -39,15 +42,14 @@ function lineForm(lines, index) {
   return form && form.split(' ').length <= TOP ? form : NONE
 }
 
-// A signature line: only placeholders ("[NAME]"), or 1-2 capitalised words or an initial ("Tam",
-// "Tam Smith", "J."), optionally after a dash. Capitalised sign-off words ("Cheers") are not names.
-const SIGNOFF_WORDS = new Set(['thanks', 'thank you', 'thx', 'ta', 'cheers', 'best', 'regards', 'kind regards',
-  'best regards', 'best wishes', 'warm regards', 'warmly', 'sincerely', 'yours', 'love', 'ty'])
-const NAME_LINE = /^\p{Lu}[\p{L}'-]*\.?(?: \p{Lu}[\p{L}'-]*\.?)?$/u
+// A signature line: only placeholders ("[NAME]"), optionally after a dash, or a lone initial ("J",
+// "J."). Scrubbing turns the author's name into [NAME] and drafts sign [NAME], so a capitalised word
+// ("OK", "Done.", "LGTM") is never read as a name.
+const LONE_INITIAL = /^\p{Lu}\.?$/u
 function isNameLine(line) {
   const rest = line.replace(PLACEHOLDER, ' ').replace(/^[\s\-–—~]+/, '').replace(/\s+/g, ' ').trim()
   if (!rest) return new RegExp(PLACEHOLDER.source).test(line)
-  return NAME_LINE.test(rest) && !SIGNOFF_WORDS.has(rest.toLowerCase().replace(/[.!]$/, ''))
+  return LONE_INITIAL.test(rest)
 }
 
 // When the last line is a signature ("Thanks!\n[NAME]"), the sign-off is the line above it,
@@ -91,7 +93,7 @@ export function measure(rawBodies) {
     exclamation_rate: rate((b) => b.includes('!')),
     question_rate: rate((b) => b.includes('?')),
     emoji_rate: rate((b) => EMOJI.test(b)),
-    spaced_hyphen_rate: rate((b) => SPACED_HYPHEN.test(b)),
+    spaced_hyphen_rate: rate(hasSpacedHyphen),
     em_dash_rate: rate((b) => b.includes('—')),
     contractions_per_100_words: totalWords ? Math.round((contractions / totalWords) * 10000) / 100 : 0,
     multi_paragraph_rate: rate((b) => /\n[ \t]*\n/.test(b.trim())),
