@@ -150,6 +150,50 @@ test('opt-out does not follow a symlink in tmpdir to a folder outside it', () =>
   }
 })
 
+test('discard deletes an opt-out build and its empty parents', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vp-discard-root-'))
+  try {
+    const parent = path.join(root, 'voice-profiles/my-voice')
+    fs.mkdirSync(parent, { recursive: true })
+    const { home, build } = setup({ keepSamples: false, buildParent: parent })
+    const { status, out } = vp(['discard', '--build', build], home)
+    assert.equal(status, 0)
+    assert.equal(out.buildDeleted, true)
+    assert.deepEqual(fs.readdirSync(root), [])
+    assert.ok(!fs.existsSync(path.join(home, 'skills/my-voice')), 'discard installs nothing')
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('discard refuses a build that keeps the messages', () => {
+  const { home, build } = setup({ keepSamples: true })
+  const { status, out } = vp(['discard', '--build', build], home)
+  assert.equal(status, 1)
+  assert.match(out.errors[0], /keeps your messages/)
+  assert.ok(fs.existsSync(path.join(build, 'scrubbed/001.md')))
+})
+
+test('discard never deletes a build outside tmpdir, and says where it is', () => {
+  const outside = fs.mkdtempSync(path.join(HERE, 'outside-'))
+  try {
+    const { home, build } = setup({ keepSamples: false, buildParent: outside })
+    const { status, out } = vp(['discard', '--build', build], home)
+    assert.equal(status, 1)
+    assert.ok(out.errors[0].includes(fs.realpathSync(build)))
+    assert.ok(fs.existsSync(path.join(build, 'options.json')))
+  } finally {
+    fs.rmSync(outside, { recursive: true, force: true })
+  }
+})
+
+test('discard of a build that is already gone is fine', () => {
+  const missing = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vp-discard-')), 'build')
+  const { status, out } = vp(['discard', '--build', missing], os.tmpdir())
+  assert.equal(status, 0)
+  assert.equal(out.buildDeleted, false)
+})
+
 test('kept-lines finds a 6-word run copied from a sample', () => {
   const { home, build } = setup()
   const { out } = vp(['kept-lines', '--build', build], home)

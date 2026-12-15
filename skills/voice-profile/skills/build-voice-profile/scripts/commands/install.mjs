@@ -227,4 +227,23 @@ function install(flags) {
   return result
 }
 
-export const commands = { install, 'kept-lines': keptLines }
+// An opt-out run that ends without installing: delete its build folder now, under the same guard
+// install uses. A build that keeps the messages is never touched.
+function discard(flags) {
+  if (typeof flags.build !== 'string') throw new Error('--build <dir> is required')
+  if (!exists(path.resolve(flags.build))) return { ok: true, buildDeleted: false }
+  const { build, options } = readOptions(flags)
+  if (options.keepSamples !== false) {
+    return { ok: false, errors: [`This build keeps your messages, so I left it alone. It's in ${build}.`] }
+  }
+  if (!removeOptOutBuild(build, options.name)) {
+    let where = build
+    try {
+      where = fs.realpathSync(build)
+    } catch {}
+    return { ok: false, errors: [`I couldn't delete the working copy of your messages, because it isn't in the temporary folder. Delete ${where} yourself.`] }
+  }
+  return { ok: true, buildDeleted: true }
+}
+
+export const commands = { install, 'kept-lines': keptLines, discard }
