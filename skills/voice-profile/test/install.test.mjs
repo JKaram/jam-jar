@@ -159,6 +159,19 @@ test('kept-lines finds a 6-word run copied from a sample', () => {
   assert.equal(out.lines[0].line, 4)
 })
 
+test('kept-lines lists every line under ## Examples and quoted spans of 3+ words from a message, once each', () => {
+  const { home, build } = setup()
+  fs.writeFileSync(path.join(build, 'profile/SKILL.md'), [
+    '---', 'name: my-voice', '---', '## Voice', '- Says "quick turnaround here" often', "- Says 'great work' a lot",
+    '- Writes "not from any message at all"', '', '## Examples', 'Slack, thanks: "thanks a lot"', '', 'ok then',
+    '## Feedback', 'Say “thanks a lot for” sometimes. I always say thanks a lot for the quick turnaround here.',
+  ].join('\n'))
+  const { out } = vp(['kept-lines', '--build', build], home)
+  assert.equal(out.ok, true)
+  assert.deepEqual(out.lines.map((l) => l.line), [5, 10, 12, 14])
+  assert.equal(out.lines[1].text, 'Slack, thanks: "thanks a lot"')
+})
+
 test('kept mode creates feedback.md once and never overwrites it', () => {
   const { home, build } = setup()
   vp(['install', '--build', build], home)

@@ -36,22 +36,56 @@ function filesUnder(dir) {
   return files
 }
 
-// Lines of the compiled profile that repeat 6+ words in a row from one of the user's own messages.
+const MIN_QUOTED_WORDS = 3
+const QUOTED = /"([^"]+)"|(?<![\p{L}\p{N}])'([^']+)'(?![\p{L}\p{N}])/gu
+const wordLine = (text) => ` ${words(normalize(text).toLowerCase()).join(' ')} `
+
+// Quoted spans of 3+ words in a line ("…", '…', “…”), as space-padded lowercase word sequences.
+function quotedSpans(text) {
+  return [...normalize(text).matchAll(QUOTED)]
+    .map((m) => words((m[1] ?? m[2]).toLowerCase()))
+    .filter((w) => w.length >= MIN_QUOTED_WORDS)
+    .map((w) => ` ${w.join(' ')} `)
+}
+
+// Line numbers (1-based) of the non-blank lines under "## Examples", up to the next "## " heading.
+function examplesLines(lines) {
+  const out = new Set()
+  let inside = false
+  lines.forEach((text, i) => {
+    if (/^## /.test(text)) inside = /^## Examples\s*$/.test(text)
+    else if (inside && text.trim()) out.add(i + 1)
+  })
+  return out
+}
+
+// Lines of the compiled profile that may hold the person's own writing: every line under
+// "## Examples" in SKILL.md, lines repeating 6+ words in a row from one of their messages, and
+// lines quoting 3+ words that appear in one. Each file and line is listed once.
 function keptLines(flags) {
   const { build } = readOptions(flags)
   const profile = path.join(build, 'profile')
   if (!fs.existsSync(profile)) return { ok: false, errors: ["I haven't compiled the profile yet."] }
   const scrubbedDir = path.join(build, 'scrubbed')
   const theirs = new Set()
+  const bodies = []
   if (fs.existsSync(scrubbedDir)) {
     for (const f of fs.readdirSync(scrubbedDir).filter((x) => x.endsWith('.md'))) {
-      for (const r of sixWordRuns(parseSample(fs.readFileSync(path.join(scrubbedDir, f), 'utf8')).body)) theirs.add(r)
+      const body = parseSample(fs.readFileSync(path.join(scrubbedDir, f), 'utf8')).body
+      bodies.push(wordLine(body))
+      for (const r of sixWordRuns(body)) theirs.add(r)
     }
   }
   const lines = []
   for (const file of filesUnder(profile)) {
-    fs.readFileSync(file, 'utf8').split(/\r?\n/).forEach((text, i) => {
-      if (sixWordRuns(text).some((r) => theirs.has(r))) lines.push({ file: path.relative(profile, file), line: i + 1, text })
+    const rel = path.relative(profile, file)
+    const text = fs.readFileSync(file, 'utf8').split(/\r?\n/)
+    const examples = rel === 'SKILL.md' ? examplesLines(text) : new Set()
+    text.forEach((line, i) => {
+      const kept = examples.has(i + 1)
+        || sixWordRuns(line).some((r) => theirs.has(r))
+        || quotedSpans(line).some((q) => bodies.some((b) => b.includes(q)))
+      if (kept) lines.push({ file: rel, line: i + 1, text: line })
     })
   }
   return { ok: true, lines }
