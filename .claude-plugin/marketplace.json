@@ -11,6 +11,11 @@
       "name": "jam-session",
       "source": "./mods/jam-session",
       "description": "Catches long, rambling prompts and arranges them into a clear prompt you review before it's sent."
+    },
+    {
+      "name": "peek",
+      "source": "./mods/peek",
+      "description": "Shows the session's worktree above the prompt (files changed, commits ahead of main, agents at work) with a button that opens it in VS Code."
     }
   ]
 }
