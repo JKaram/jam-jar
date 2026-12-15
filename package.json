@@ -1,0 +1,13 @@
+{
+  "name": "jam-jar",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@typescript-eslint/parser": "^8.76.0",
+    "eslint": "^10.17.0",
+    "typescript": "^6.0.3"
+  }
+}
