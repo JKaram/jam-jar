@@ -132,7 +132,7 @@ test('a worktree shows its changes, commits ahead and agents at work', async ($,
   await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
 
   const { text, pulse } = await row($)
-  expect(text).toBe('⎇ feature (worktree-feature) · 3 changed files · 2 commits ahead of main ·  ')
+  expect(text).toBe('👀 feature (worktree-feature) · 3 changed files · 2 commits ahead of main ·  ')
   expect(pulse).toContain('2 agents here')
 })
 
@@ -161,14 +161,14 @@ test('a clean worktree level with main says only that', async ($, on) => {
   world(on)
   await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
 
-  expect(await rowText($)).toBe('⎇ feature (worktree-feature) · no changed files ')
+  expect(await rowText($)).toBe('👀 feature (worktree-feature) · no changed files ')
 })
 
 test('one file and one commit read in the singular', async ($, on) => {
   world(on, { changes: 1, ahead: '1' })
   await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
 
-  expect(await rowText($)).toBe('⎇ feature (worktree-feature) · 1 changed file · 1 commit ahead of main ')
+  expect(await rowText($)).toBe('👀 feature (worktree-feature) · 1 changed file · 1 commit ahead of main ')
 })
 
 test('one agent is counted in the singular', async ($, on) => {
@@ -234,7 +234,7 @@ test('when git fails the row is just the name and branch', async ($, on) => {
   world(on, { gitFails: true })
   await $.session.start(START)
 
-  expect(await rowText($)).toBe('⎇ feature (worktree-feature) ')
+  expect(await rowText($)).toBe('👀 feature (worktree-feature) ')
 })
 
 test('edits refresh the row; reads do not', async ($, on) => {

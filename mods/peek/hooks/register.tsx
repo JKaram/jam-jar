@@ -6,6 +6,9 @@ import { DEFAULT_SETTINGS, EDITORS, EDITOR_IDS, asSettings, parseCommand } from 
 
 const COMMAND = 'peek'
 const STORE_KEY = 'settings'
+// Eyes, for peek. An emoji draws in any terminal font, two columns wide.
+// (Not the single eye 👁️: it needs a variation selector, and terminals often get its width wrong.)
+export const ICON = '👀'
 
 // What the row shows. Bump the shape tag when Worktree's fields change.
 const current = atom({ plugin: 'peek', key: 'worktree' } as const, null, { shape: 'worktree-3' })
@@ -246,7 +249,7 @@ export const register: Register = on => {
     return (
       <Box flexDirection="row">
         <Text dimColor>
-          ⎇ {worktree.name}
+          {ICON} {worktree.name}
           {worktree.branch ? ` (${worktree.branch})` : ''}
         </Text>
         <Text dimColor>{parts.length ? ` · ${parts.join(' · ')}` : ''}</Text>

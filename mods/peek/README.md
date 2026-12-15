@@ -3,7 +3,7 @@
 A Claude Code mod for working in git worktrees. When your session is inside a worktree, a row above the prompt shows what's going on in there, with a button that opens it in your editor (VS Code, Cursor or Zed):
 
 ```
-⎇ my-feature (worktree-my-feature) · 3 changed files · 2 commits ahead of main · ● 1 agent here  [Open in VS Code]
+👀 my-feature (worktree-my-feature) · 3 changed files · 2 commits ahead of main · ● 1 agent here  [Open in VS Code]
 ```
 
 - **`3 changed files`**: files with uncommitted changes (`no changed files` when there are none)
