@@ -90,6 +90,8 @@ test('a worktree shows its changes, commits ahead and agents at work', async ($,
       { status: 'completed', cwd: ROOT },
       { status: 'running', cwd: '/repo' },
       { status: 'running', cwd: `${ROOT}-other` },
+      // In a worktree of its own nested under this one: not here.
+      { status: 'running', cwd: `${ROOT}/.claude/worktrees/agent-x` },
     ],
   })
   await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
