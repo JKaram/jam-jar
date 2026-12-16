@@ -5,7 +5,7 @@ paths:
 
 # No comments in code
 
-Don't write code comments: no `//` lines, no `/* */` blocks, no JSDoc, no section dividers, no commented-out code.
+Don't write code comments: no `//`, no `/* */`, no JSDoc, no section dividers, no commented-out code.
 
 Say it in the code instead:
 
@@ -14,8 +14,6 @@ Say it in the code instead:
 - A named constant in place of a magic number.
 - A test that pins down a subtle behavior.
 
-If a reason truly can't be expressed in code, such as an external API's quirk, put it in the commit message or the mod's README.
+A reason the code can't express, such as an external API's quirk, goes in the commit message or the mod's README.
 
-The only exceptions are tool directives that change how a tool behaves: `@ts-expect-error`, `@ts-ignore`, `@ts-nocheck` and `/// <reference ... />`. `eslint-disable` comments are switched off (`noInlineConfig`), so they don't work as a way around the rule.
-
-`npm run lint` checks this, and a PostToolUse hook in `.claude/settings.json` runs it on every JS/TS file Claude edits.
+Allowed: tool directives `@ts-expect-error`, `@ts-ignore`, `@ts-nocheck` and `/// <reference ... />`. `eslint-disable` is switched off.
