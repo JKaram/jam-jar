@@ -41,7 +41,6 @@ type World = {
   clock: MockClock
 }
 
-/** The engine beneath the plugin: settings, the box, the dialog and the model. */
 const world = (
   on: On,
   opts: { enabled?: boolean; auto?: boolean; pick?: string; answer?: string; modelFails?: boolean; inTune?: boolean; arranged?: string } = {},
@@ -50,7 +49,6 @@ const world = (
   const w: World = { filled: [], asked: [], models: [], toasts: [], options: [], prompts: [], box: { text: '' }, clock: mock.clock(on) }
   on('command.register', () => ({ value: { command: 'jamsession' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
-  // Enter empties the box; a prompt that gets through is sent.
   on('prompt.submit', (_, e) => ({ text: e.text }))
   on('prompt.fill', (_, e) => {
     w.filled.push(e.text)
@@ -93,7 +91,6 @@ const world = (
   return w
 }
 
-/** Presses Enter as a person does: the box empties, and Claude Code puts a dropped prompt back itself. */
 const enter = async ($: Engine, w: World, text: string) => {
   w.box.text = ''
   const r = await $.prompt.submit(composer(text))
@@ -146,7 +143,6 @@ test('on: "Arrange it" asks, calls Haiku twice and fills the box', async ($, on)
   expect(w.models).toEqual(['haiku', 'haiku'])
   expect(w.filled.at(-1)).toBe(ARRANGED)
 
-  // The reviewed prompt goes through on the next Enter, uncaught.
   const sent = await $.prompt.submit(composer(ARRANGED + ' and add a terms checkbox to the form please'))
   expect(sent.text).toStartWith('Task:')
   expect(w.asked).toHaveLength(2)
@@ -161,7 +157,6 @@ test('a model failure puts the riff back in the box', async ($, on) => {
   expect(w.filled.at(-1)).toBe(RIFF)
   expect(w.toasts.some(t => t.includes('back'))).toBe(true)
 
-  // And Enter now sends it as is.
   const again = await $.prompt.submit(composer(RIFF))
   expect(again.text).toBe(RIFF)
 })
@@ -340,7 +335,7 @@ test('"Always arrange" on the offer arranges this riff and turns auto on for the
   expect(w.options[0]).toEqual(['Arrange it', 'Send as is', '↻ Always arrange'])
   expect(w.box.text).toBe(ARRANGED)
 
-  await enter($, w, ARRANGED) // the reviewed prompt goes through
+  await enter($, w, ARRANGED)
   w.asked.length = 0
   await enter($, w, RIFF)
   expect(w.asked.some(q => q.includes('riff'))).toBe(false)
@@ -354,7 +349,6 @@ const band = ($: Engine) =>
     props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 2, bodyColumns: 100, scroll: { offset: 0, bodyRows: 2 }, view: {} },
   })
 
-/** The box's own events, which the engine raises at runtime but the test kit's types leave out. */
 const box = ($: Engine) =>
   $.prompt as unknown as { edit: EngineCall<'prompt.edit'>; change: EngineCall<'prompt.change'> }
 
@@ -374,7 +368,6 @@ test('the band counts words live as you type, and keeps the listening text', asy
   expect(await ui.find({ type: 'Text', text: /\d+ words?$/ })).toBeUndefined()
 
   await box($).edit({ origin: { kind: 'composer' }, text: '', cursor: 0, start: 0, end: 0, inputText: 'fix the login bug' })
-  // One row: label, count, separator and pause sit side by side in the band's Box, none nested.
   const row = (await ui.drawn()) as { type: string; children?: Array<{ type?: string; children?: unknown[] }> }
   expect(row.type).toBe('Box')
   expect((row.children ?? []).map(c => c.type)).toEqual(['Text', 'Text', 'Text', 'Button'])

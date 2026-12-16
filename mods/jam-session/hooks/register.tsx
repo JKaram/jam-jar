@@ -37,7 +37,6 @@ const original = atom({ plugin: 'jam-session', key: 'original' } as const, null 
 const bypassNext = atom({ plugin: 'jam-session', key: 'bypassNext' } as const, false)
 const draftWords = atom({ plugin: 'jam-session', key: 'draftWords' } as const, 0)
 
-/** Keeps the live word count in step with the box, redrawing only when it moves. */
 async function countDraft($: EngineInterface, text: string) {
   const n = countWords(text)
   if ((await read($, draftWords)) !== n) {
@@ -56,10 +55,8 @@ const asSettings = (value: unknown): JamSettings => {
   }
 }
 
-/** A model call failed, timed out, or answered something unusable. */
 class OffKey extends Error {}
 
-// The hopping-notes timer. Module-level: it starts over on a reload, as it should.
 let notes: { cancel: () => void } | undefined
 
 function stopNotes() {
@@ -92,7 +89,6 @@ async function saveSettings($: EngineInterface, change: (s: JamSettings) => JamS
   return next
 }
 
-/** Puts the person's words back in the box and lets their next Enter through untouched. */
 async function giveBack($: EngineInterface, riff: string, toast: string) {
   await setPhase($, 'idle')
   await update($, summary, () => null)
@@ -109,11 +105,6 @@ async function replaceIfDifferent($: EngineInterface, text: string) {
   }
 }
 
-/**
- * Puts `text` in the box once the dropped submission has settled. Claude Code
- * puts a dropped prompt back in the box by itself, so a fill made before the
- * drop ends up beside that copy; replacing afterwards leaves `text` alone.
- */
 function fillBoxAfterDrop($: EngineInterface, text: string) {
   $.clock.after(50, () => {
     void $.prompt.fill({ text, mode: 'replace' }).catch(() => undefined)
@@ -186,7 +177,6 @@ export const register: Register = on => {
   })
 
   on('prompt.submit', async ($, e, next) => {
-    // The prompt the person reviewed (or got back) goes straight through, once.
     if (await read($, bypassNext)) {
       await update($, bypassNext, () => false)
       if ((await read($, phase)) === 'review') {
@@ -224,7 +214,6 @@ export const register: Register = on => {
     await startWorking($)
 
     try {
-      // Call 1 · analyze
       const first = await $.model.complete(
         {
           model: s.model,
@@ -248,7 +237,6 @@ export const register: Register = on => {
         return next(e)
       }
 
-      // Questions · at most 2; Esc skips one
       await update($, step, () => 1)
       const answers: Answer[] = []
       for (const q of analysis.questions) {
@@ -258,7 +246,6 @@ export const register: Register = on => {
         answers.push({ question: q.question, answer })
       }
 
-      // Call 2 · arrange
       await update($, step, () => 2)
       const second = await $.model.complete(
         {
@@ -279,7 +266,6 @@ export const register: Register = on => {
         throw new OffKey('empty arrangement')
       }
 
-      // Review · a short "Arranged!" burst, then the band with Undo
       await update($, summary, () => ({
         before: words,
         after: countWords(arranged),
@@ -302,7 +288,6 @@ export const register: Register = on => {
     }
   })
 
-  // The person typing or pasting.
   on('prompt.edit', async ($, e, next) => {
     const r = await next(e)
     await countDraft($, r.text)
@@ -310,7 +295,6 @@ export const register: Register = on => {
     return r
   })
 
-  // Everything else that changes the box: history, a clear or submit, undo, a fill, dictation.
   on('prompt.change', async ($, e, next) => {
     await countDraft($, e.text)
 
@@ -387,8 +371,6 @@ export const register: Register = on => {
       />
     )
 
-    // Every piece is a Text straight in the row, as the label and pause are:
-    // a Text nested in a Text, or a fragment, drops onto lines of its own in the terminal.
     if (typed === 0) {
       return (
         <Box flexDirection="row">

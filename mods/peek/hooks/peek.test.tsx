@@ -29,7 +29,6 @@ const ran = (exitCode: number, stdout = ''): { value: ProcessRunResult } => ({
   value: { exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
 })
 
-/** The engine beneath the mod: a session in a worktree, git, and the agent list. */
 function world(
   on: On,
   opts: {
@@ -39,17 +38,14 @@ function world(
     ahead?: string
     agents?: Agent[]
     gitFails?: boolean
-    /** What the store holds from an earlier session, e.g. { settings: { editor: 'zed' } }. */
     stored?: Record<string, unknown>
   } = {},
 ) {
   mock.store(on, opts.stored ?? {})
   on('command.register', () => ({ value: { command: 'peek' } }))
-  // Tests may change these between refreshes.
   const state = {
     changes: opts.changes ?? 0,
     gitFails: opts.gitFails ?? false,
-    // First look at every process the mod runs; return nothing to leave it to git's answers.
     run: (_argv: readonly string[]): { value: ProcessRunResult } | undefined => undefined,
   }
   const root = opts.cwd ?? ROOT
@@ -64,7 +60,6 @@ function world(
     revision: 'abc123',
     branch: 'worktree-feature',
     defaultBranch: 'main',
-    // What git reports: the remote's URL, not its name.
     remote: 'https://github.com/example/repo.git',
   }))
   on('vcs.status', () =>
@@ -106,10 +101,6 @@ function world(
   return { state, clock }
 }
 
-/**
- * The row's own words as it rests, the sentence hovering reveals (it's drawn hidden,
- * after three spaces), and what its pulse draws (empty when there's no pulse).
- */
 async function row($: Engine): Promise<{ text: string; sentence: string; pulse: string }> {
   const ui = await $.ui.mount(ABOVE_PROMPT)
   const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
@@ -138,7 +129,6 @@ test('a worktree shows its changes, commits ahead and agents at work', async ($,
       { status: 'completed', cwd: ROOT },
       { status: 'running', cwd: '/repo' },
       { status: 'running', cwd: `${ROOT}-other` },
-      // In a worktree of its own nested under this one: not here.
       { status: 'running', cwd: `${ROOT}/.claude/worktrees/agent-x` },
     ],
   })
@@ -297,7 +287,6 @@ test('while a survey is up the mod draws nothing of its own', async ($, on) => {
   expect(text).toBe('engine')
 })
 
-/** Runs `/peek <args>` as if typed at the prompt. */
 const peek = ($: Engine, args: string) =>
   $.command.run({
     command: 'peek',
@@ -339,7 +328,6 @@ test('a saved editor is used from the start of the next session', async ($, on) 
 })
 
 test('/peek explains itself, and refuses an editor it does not know', async ($, on) => {
-  // A value it can't read falls back to VS Code.
   world(on, { stored: { settings: { editor: 'nano' } } })
   await $.session.start(START)
 
@@ -365,11 +353,9 @@ test('in a narrow band the sentence is cut to fit, or left out', async ($, on) =
     await ui.unmount()
     return texts.find(t => t.startsWith('   '))
   }
-  // The row takes about 68 columns here; 90 leaves room for part of the sentence.
   const cut = await narrow(90)
   expect(cut?.endsWith('…')).toBe(true)
   expect((cut ?? '').length).toBeLessThanOrEqual(90 - 68)
-  // 75 leaves too little to be worth drawing.
   expect(await narrow(75)).toBeUndefined()
 })
 

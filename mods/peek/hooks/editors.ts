@@ -1,11 +1,8 @@
 import type { EditorId, PeekSettings } from '../types'
 
 export type Editor = {
-  /** What the button says: "Open in <name>". */
   name: string
-  /** The editor's shell command and its "open in a new window" flag. */
   cli: readonly string[]
-  /** The macOS app, for `open -a` when the command isn't on PATH. */
   app: string
 }
 
@@ -20,11 +17,9 @@ export const EDITOR_IDS = Object.keys(EDITORS) as EditorId[]
 export const DEFAULT_SETTINGS: PeekSettings = { editor: 'vscode' }
 
 function isEditorId(value: unknown): value is EditorId {
-  // Own keys only: `in` would also accept "constructor", "toString" and the like.
   return typeof value === 'string' && Object.hasOwn(EDITORS, value)
 }
 
-/** What the store held, made safe: anything unrecognised falls back to the defaults. */
 export function asSettings(saved: unknown): PeekSettings {
   const editor = (saved as { editor?: unknown } | null | undefined)?.editor
   return { editor: isEditorId(editor) ? editor : DEFAULT_SETTINGS.editor }
@@ -37,7 +32,6 @@ export type PeekCommand =
 
 const USAGE = `Usage: /peek editor ${EDITOR_IDS.join('|')}`
 
-/** Reads `/peek`'s arguments: nothing, or `editor <id>` (also `editor VS Code`-style names). */
 export function parseCommand(args: string): PeekCommand {
   const words = args.trim().toLowerCase().split(/\s+/).filter(Boolean)
   if (words.length === 0) return { kind: 'show' }

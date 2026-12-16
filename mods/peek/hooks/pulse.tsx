@@ -1,11 +1,9 @@
 import type { ClientModule } from 'claude-code'
 
-/** What the row hands the pulse: the words after the dot, e.g. "2 agents here". */
 export type PulseProps = { text: string }
 
 type PulseState = { frame: number }
 
-// A dot that swells and fades, in Claude's colour.
 const FRAMES = [
   { dot: '·', isDim: true },
   { dot: '•', isDim: true },
@@ -16,11 +14,6 @@ const FRAMES = [
 const FRAME_MS = 180
 const STILL = { dot: '●', isDim: false }
 
-/**
- * Runs in the terminal itself, so the animation doesn't round-trip through
- * the hooks module on every frame. Rests when motion is reduced or nobody's
- * looking at the window.
- */
 const Pulse: ClientModule<PulseProps, PulseState> = (props, surface) => {
   const { Box, Text } = surface.elements
 
