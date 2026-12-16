@@ -16,7 +16,6 @@ function vp(args, home) {
   return { status: r.status, out: JSON.parse(r.stdout) }
 }
 
-// Builds a compiled build folder. Opt-out builds live in tmpdir (as paths.buildDir puts them).
 function setup({ keepSamples = true, name = 'my-voice', buildParent } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'vp-install-home-'))
   const build = path.join(buildParent ?? fs.mkdtempSync(path.join(os.tmpdir(), 'vp-install-build-')), 'build')

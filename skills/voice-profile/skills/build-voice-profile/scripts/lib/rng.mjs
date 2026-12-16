@@ -1,4 +1,3 @@
-// Seeded PRNG (mulberry32): same seed, same sequence.
 export function mulberry32(seed) {
   let a = seed >>> 0
   return () => {
@@ -10,7 +9,6 @@ export function mulberry32(seed) {
   }
 }
 
-// Fisher-Yates on a copy.
 export function shuffle(items, rand) {
   const out = [...items]
   for (let i = out.length - 1; i > 0; i--) {

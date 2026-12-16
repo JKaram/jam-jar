@@ -6,19 +6,12 @@ import { PLACEHOLDER, words, sentences } from '../lib/text.mjs'
 
 const NONE = '(none)'
 const EMOJI = /\p{Extended_Pictographic}/u
-const CONTRACTION = /^\p{L}+'(?:t|s|re|ve|ll|d|m)$/iu // "'s" also matches possessives; accepted noise
+const CONTRACTION = /^\p{L}+'(?:t|s|re|ve|ll|d|m)$/iu
 const BULLET_LINE = /^\s*(?:[-*•]|\d+[.)])\s+\S/m
-// A hyphen with a space each side and text on both sides, so indented "  - item" bullets don't
-// count; "5 - 3" (a digit each side) is arithmetic, not a dash.
 const SPACED_HYPHEN = /(\S)[ \t]-[ \t](\S)/g
 const hasSpacedHyphen = (b) => [...b.matchAll(SPACED_HYPHEN)].some(([, l, r]) => !(/\d/.test(l) && /\d/.test(r)))
 const TOP = 3
 
-// Percentiles use linear interpolation between order statistics (the "type 7" method):
-// for sorted values v[0..n-1] and fraction p, position = p * (n - 1), and the result blends the two
-// neighbours: v[lo] + (v[hi] - v[lo]) * (position - lo). The median is p = 0.5, so an even count
-// gives the mean of the middle two ([2, 3] -> 2.5). p90 is p = 0.9, rounded to 2 decimals.
-// An empty list gives 0.
 function percentile(values, p) {
   if (!values.length) return 0
   const v = [...values].sort((a, b) => a - b)
@@ -28,24 +21,17 @@ function percentile(values, p) {
   return Math.round((v[lo] + (v[hi] - v[lo]) * (pos - lo)) * 100) / 100
 }
 
-// First letter of the message, skipping placeholders and anything non-alphabetic. A placeholder
-// never counts as a capital start, so "[NAME] can you" starts lowercase.
 function startsLowercase(body) {
   const first = body.replace(PLACEHOLDER, ' ').match(/\p{L}/u)?.[0]
   return first !== undefined && first === first.toLowerCase() && first !== first.toUpperCase()
 }
 
-// Greeting/sign-off form: the first/last line lowercased, minus placeholders and trailing
-// punctuation, when it is at most 3 words and the message has more than one line; else "(none)".
 function lineForm(lines, index) {
   if (lines.length < 2) return NONE
   const form = lines[index].replace(PLACEHOLDER, ' ').toLowerCase().replace(/[\s\p{P}]+$/u, '').replace(/\s+/g, ' ').trim()
   return form && form.split(' ').length <= TOP ? form : NONE
 }
 
-// A signature line: only placeholders ("[NAME]"), optionally after a dash, or a lone initial ("J",
-// "J."). Scrubbing turns the author's name into [NAME] and drafts sign [NAME], so a capitalised word
-// ("OK", "Done.", "LGTM") is never read as a name.
 const LONE_INITIAL = /^\p{Lu}\.?$/u
 function isNameLine(line) {
   const rest = line.replace(PLACEHOLDER, ' ').replace(/^[\s\-–—~]+/, '').replace(/\s+/g, ' ').trim()
@@ -53,8 +39,6 @@ function isNameLine(line) {
   return LONE_INITIAL.test(rest)
 }
 
-// When the last line is a signature ("Thanks!\n[NAME]"), the sign-off is the line above it,
-// whatever it ends with. Otherwise the sign-off is the last line.
 function signoffIndex(lines) {
   const last = lines.length - 1
   return last >= 1 && isNameLine(lines[last]) ? last - 1 : last
@@ -69,9 +53,8 @@ function topForms(forms, n) {
     .map(([form, c]) => ({ form, rate: c / n }))
 }
 
-// Pure: measure(bodies) takes plain message strings (no headers), so compare can reuse it on drafts.
 export function measure(rawBodies) {
-  const bodies = rawBodies.map((b) => b.replace(/\r\n?/g, '\n')) // CRLF-safe for every metric
+  const bodies = rawBodies.map((b) => b.replace(/\r\n?/g, '\n'))
   const n = bodies.length
   const rate = (pred) => (n ? bodies.filter(pred).length / n : 0)
   const bodyWords = bodies.map(words)
@@ -104,7 +87,6 @@ export function measure(rawBodies) {
   }
 }
 
-// samples: [{ header, body }] -> { all, [channel], [channel/audience] }; groups under 2 samples are omitted.
 export function measureGroups(samples) {
   const buckets = new Map([['all', []]])
   for (const { header, body } of samples) {

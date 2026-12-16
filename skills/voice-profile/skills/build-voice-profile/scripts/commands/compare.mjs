@@ -16,7 +16,6 @@ const RATE_KEYS = [
 ]
 const topForm = (forms) => forms?.[0]?.form ?? '(none)'
 
-// real, drafts: Measures. One row per compared key; `count` is never compared.
 export function compareMeasures(real, drafts) {
   const rows = []
   for (const key of NUMBER_KEYS) {

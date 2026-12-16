@@ -40,7 +40,6 @@ const MIN_QUOTED_WORDS = 3
 const QUOTED = /"([^"]+)"|(?<![\p{L}\p{N}])'([^']+)'(?![\p{L}\p{N}])/gu
 const wordLine = (text) => ` ${words(normalize(text).toLowerCase()).join(' ')} `
 
-// Quoted spans of 3+ words in a line ("…", '…', “…”), as space-padded lowercase word sequences.
 function quotedSpans(text) {
   return [...normalize(text).matchAll(QUOTED)]
     .map((m) => words((m[1] ?? m[2]).toLowerCase()))
@@ -48,7 +47,6 @@ function quotedSpans(text) {
     .map((w) => ` ${w.join(' ')} `)
 }
 
-// Line numbers (1-based) of the non-blank lines under "## Examples", up to the next "## " heading.
 function examplesLines(lines) {
   const out = new Set()
   let inside = false
@@ -59,9 +57,6 @@ function examplesLines(lines) {
   return out
 }
 
-// Lines of the compiled profile that may hold the person's own writing: every line under
-// "## Examples" in SKILL.md, lines repeating 6+ words in a row from one of their messages, and
-// lines quoting 3+ words that appear in one. Each file and line is listed once.
 function keptLines(flags) {
   const { build } = readOptions(flags)
   const profile = path.join(build, 'profile')
@@ -125,9 +120,6 @@ function removeIfEmpty(dir) {
   }
 }
 
-// Delete the build folder only when its real path is strictly inside the real temp dir. Then remove
-// its parents <name>/ and voice-profiles/ (the layout paths.buildDir makes) when they are empty,
-// under the same guard.
 function removeOptOutBuild(build, name) {
   let real, tmp
   try {
@@ -146,7 +138,6 @@ function removeOptOutBuild(build, name) {
   return true
 }
 
-// Replace target with staging. On failure the earlier version is put back; if that also fails, say where it is.
 export function swapIn(staging, target, old, name, ops = fs) {
   const replacing = exists(target)
   if (replacing) {
@@ -194,7 +185,6 @@ function install(flags) {
     return { ok: false, errors: [`There's already a skill called ${name} that I didn't make, so I left it alone. Pick another name.`] }
   }
 
-  // Copy beside the target (dot-named so a leftover is never loaded as a skill), then swap.
   fs.mkdirSync(path.dirname(target), { recursive: true })
   const tag = `${process.pid}-${Date.now()}`
   const staging = path.join(path.dirname(target), `.${path.basename(target)}.vp-new-${tag}`)
@@ -227,8 +217,6 @@ function install(flags) {
   return result
 }
 
-// An opt-out run that ends without installing: delete its build folder now, under the same guard
-// install uses. A build that keeps the messages is never touched.
 function discard(flags) {
   if (typeof flags.build !== 'string') throw new Error('--build <dir> is required')
   if (!exists(path.resolve(flags.build))) return { ok: true, buildDeleted: false }

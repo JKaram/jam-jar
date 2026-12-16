@@ -101,7 +101,6 @@ test('template has the exact headings in order and its fixed copy', () => {
   assert.match(TEMPLATE, /\{\{feedbackPath\}\}/)
   assert.match(TEMPLATE, /Never read anything under `\{\{home\}\}\/voice-profiles\/`/)
   assert.match(TEMPLATE, /examples\/<channel>\.md/)
-  // Appending must not need a Read under voice-profiles/: a one-line shell >> is the one exception.
   const append = TEMPLATE.match(/Append the agreed change[^\n]*?(?<=\.)(?= )/)?.[0] ?? ''
   assert.match(append, />> "\{\{feedbackPath\}\}"/)
   assert.match(append, /one exception/)

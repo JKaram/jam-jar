@@ -14,7 +14,6 @@ const NOT_NAMES = new Set([
   'september', 'october', 'november', 'december',
 ])
 
-// Words capitalised mid-sentence: candidate proper nouns.
 function midSentenceCapitals(text) {
   const out = []
   for (const s of sentences(text)) {
@@ -44,7 +43,6 @@ export function leftovers(raw, scrubbed) {
   return flags
 }
 
-// Body plus the context and purpose headers, so a name hiding in any of them is caught.
 const comparable = (text) => {
   const { header, body } = parseSample(text)
   return [body, header.context ?? '', header.purpose ?? ''].join('\n')

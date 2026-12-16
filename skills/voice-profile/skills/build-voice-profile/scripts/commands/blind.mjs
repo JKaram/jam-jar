@@ -9,7 +9,6 @@ import { maskName } from '../lib/text.mjs'
 const ANSWERS = ['A', 'B', 'cant-tell']
 const listMd = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort()
 
-// pairs: [{ sample, real: 'A'|'B' }]; answers: { [n]: 'A'|'B'|'cant-tell' } with n 1-based. Assumes valid input.
 export function score(pairs, answers) {
   const result = { total: pairs.length, spotted: 0, fooled: 0, cantTell: 0, spottedSamples: [] }
   pairs.forEach((pair, i) => {
@@ -66,8 +65,6 @@ function blindPairs({ build, seed }) {
   if (!Number.isInteger(seedNumber)) return { ok: false, errors: ['--seed must be an integer'] }
   const rand = mulberry32(seedNumber)
   const ordered = shuffle(real, rand)
-  // Half the real messages go in slot A, half in B, in seeded random order; with an odd count
-  // the extra one goes to A or B by coin flip, so neither slot is favoured.
   const half = Math.floor(ordered.length / 2)
   const balanced = [...Array(half).fill('A'), ...Array(half).fill('B')]
   if (ordered.length % 2) balanced.push(rand() < 0.5 ? 'A' : 'B')
@@ -76,7 +73,6 @@ function blindPairs({ build, seed }) {
   const pairs = ordered.map((r, i) => ({ sample: r.id, real: sides[i] }))
   fs.writeFileSync(path.join(build, 'pairs.json'), JSON.stringify(pairs, null, 2) + '\n')
 
-  // Printed pairs carry nothing that says which side is real: no ids, no labels, no context header.
   const shown = ordered.map((r, i) => {
     const [realBody, draftBody] = [r.body.trim(), drafts.get(r.id).trim()]
     return {

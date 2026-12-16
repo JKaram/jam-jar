@@ -7,9 +7,6 @@ const NAME_RE = /^[a-z][a-z0-9-]{1,40}$/
 const REQUIRED_HEADER = ['channel', 'audience', 'purpose']
 const WARN_BELOW = 10
 const REFUSE_BELOW = 6
-// Quoted or forwarded text: "> " lines, Gmail's "On … wrote:" (which may wrap onto a second line),
-// Outlook's "-----Original Message-----", its "From:" header block with "Sent:" a few lines below,
-// and the long underscore rule Outlook draws above a quoted message.
 const QUOTED_REPLY = [
   /^>/m,
   /^On [^\n]+(?:\n[^\n]+)?wrote:[ \t]*$/m,
@@ -29,7 +26,6 @@ function optionErrors(options) {
   return errors
 }
 
-// "5 chat to peer, 2 email to manager, 1 not labelled yet": how thin each situation is.
 function situationCounts(headers) {
   const counts = new Map()
   for (const h of headers) {
@@ -39,7 +35,6 @@ function situationCounts(headers) {
   return [...counts].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([k, n]) => `${n} ${k}`).join(', ')
 }
 
-// Samples may sit in input/samples/ (fixture layout) or directly in input/.
 export function listSamples(input) {
   const dir = fs.existsSync(path.join(input, 'samples')) ? path.join(input, 'samples') : input
   const files = fs.readdirSync(dir).filter((f) => f.endsWith('.md')).sort()

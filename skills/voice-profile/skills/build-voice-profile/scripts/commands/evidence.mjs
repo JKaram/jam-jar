@@ -15,9 +15,6 @@ const STRONG_MIN_SAMPLES = 3
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x)
 const typeName = (x) => (x === null ? 'null' : Array.isArray(x) ? 'array' : typeof x)
 
-// Checks every claim against the training bodies and recomputes confidence.
-// Excerpts match case-sensitively after normalize() on both sides (case is part of voice).
-// evidence.json is model-written, so its shape is validated and problems come back as errors.
 export function verifyEvidence(evidence, trainingBodies, answerIds) {
   if (!isObject(evidence) || !Array.isArray(evidence.claims)) {
     return { ok: false, errors: ['evidence.json: "claims" must be an array of claims'], evidence }

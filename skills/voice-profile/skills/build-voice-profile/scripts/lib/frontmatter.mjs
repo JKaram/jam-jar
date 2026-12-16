@@ -1,5 +1,3 @@
-// Flat `key: value` YAML subset for sample headers.
-
 function stripComment(value) {
   let quote = false
   for (let i = 0; i < value.length; i++) {

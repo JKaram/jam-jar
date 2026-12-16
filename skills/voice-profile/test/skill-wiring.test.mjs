@@ -10,7 +10,6 @@ const VP = path.join(SKILL_DIR, 'scripts/vp.mjs')
 const PROMPTS = path.join(SKILL_DIR, 'prompts')
 const read = (file) => fs.readFileSync(file, 'utf8')
 
-// vp.mjs with no command lists every command it knows.
 function knownCommands() {
   const r = spawnSync('node', [VP], { encoding: 'utf8' })
   return JSON.parse(r.stdout).commands
@@ -34,14 +33,6 @@ test('every prompts/*.md named in SKILL.md exists, and every prompt file is name
   }
 })
 
-// The main agent must never read a message body that may be in a blind test. Each sentence of
-// SKILL.md naming one of these paths must, on its own:
-//  - hand the file to a subagent (the word "subagent" comes before the first path), or
-//  - be the "Output:" target of a subagent step, or
-//  - describe what a `vp` command does (the sentence starts with it), or
-//  - reach the files only through a header-only grep or `grep -L` (file names only),
-// and never tell the main agent to read, open or show one. The blind-test ground rule is exempt, and
-// once `vp blind-score` has run, the blind-test files (test/, runs/blind, pairs.json) are free to read.
 const SENSITIVE = /build\/(?:dev|test|scrubbed)\/|pairs\.json|runs\/blind/
 const AFTER_SCORE_FREE = /build\/test\/|pairs\.json|runs\/blind/
 const HEADER_GREP = "grep -H -E '^(channel|audience|purpose):'"

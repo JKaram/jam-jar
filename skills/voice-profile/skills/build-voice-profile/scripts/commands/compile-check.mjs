@@ -28,9 +28,6 @@ function splitFrontmatter(md) {
   return { fm, body: m[2] }
 }
 
-// Checks a compiled SKILL.md against its rule map and the evidence claims.
-// Inputs are model-written, so shapes are validated and problems come back as errors.
-// options (optional): { name, keepSamples }. keepSamples === false means no "Longer drafts" section.
 export function checkCompiled(skillMd, map, evidence, options) {
   const errors = []
   if (typeof skillMd !== 'string') return { ok: false, errors: ['SKILL.md must be text'], bodyWords: 0 }
@@ -44,8 +41,6 @@ export function checkCompiled(skillMd, map, evidence, options) {
   if (!parts) errors.push('SKILL.md must start with frontmatter')
   if (errors.length) return { ok: false, errors, bodyWords: 0 }
 
-  // The compile step fills every {{…}} and deletes every template comment; one left over means
-  // the drafter would read template scaffolding.
   for (const p of new Set(skillMd.match(/\{\{[^}]*\}\}/g) ?? [])) errors.push(`template placeholder left in SKILL.md: ${p}`)
   if (skillMd.includes('<!--')) errors.push('HTML comment left in SKILL.md: delete every "<!-- … -->"')
 
@@ -57,7 +52,6 @@ export function checkCompiled(skillMd, map, evidence, options) {
     errors.push(`frontmatter name "${parts.fm.name ?? ''}" does not match options name "${options.name}"`)
   }
 
-  // Headings, in order, outside code fences.
   const lines = body.split('\n')
   const found = []
   let fence = false
